@@ -1,0 +1,13 @@
+SentencePiece 0.2.1
+Upstream: https://github.com/google/sentencepiece/tree/v0.2.1
+Author listed by the Python distribution: Taku Kudo <taku@google.com>
+Copyright 2016 Google Inc. All Rights Reserved.
+License: Apache-2.0; see sentencepiece-LICENSE.txt.
+
+The experimental Flatpak includes the unmodified CPython 3.13 / Linux x86_64
+wheel payload, with its original Python source headers and dist-info metadata.
+CPython 3.13 Linux x86_64 wheel: https://files.pythonhosted.org/packages/96/df/0cfe748ace5485be740fed9476dee7877f109da32ed0d280312c94ec259f/sentencepiece-0.2.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+SHA-256: c7f0fd2f2693309e6628aeeb2e2faf6edd221134dfccac3308ca0de01f8dab47.
+No QuickMT model weights are included. The separately downloaded QuickMT model
+has its own CC BY 4.0 license, original README and attribution in the user model
+directory. This notice is maintained by NarratorVerse, not an upstream NOTICE.
