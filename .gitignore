@@ -20,6 +20,7 @@ coverage/
 /flatpak/build-backup.*/
 /flatpak/build.backup-*/
 /flatpak/build-*/
+/flatpak/fresh-work-*/
 /flatpak/repo/
 /flatpak/artifacts/
 /.flatpak-builder/
@@ -57,3 +58,8 @@ audio-balance-recovery.json
 /cache/
 /profiles/
 /user-data/
+/audit/
+/audits/
+/diagnostics/
+/logs/
+/narratorverse-p0-arch.*/
