@@ -63,3 +63,16 @@ audio-balance-recovery.json
 /diagnostics/
 /logs/
 /narratorverse-p0-arch.*/
+/docs/integration-import.md
+/docs/stage-verification.json
+/docs/bundle-verification.json
+/docs/SOURCE_PUBLICATION_0.2.0-beta.1.md
+/reference-*/
+/audit-*/
+/audits-*/
+/diagnostics-*/
+/logs-*/
+/staging-*/
+/cache-*/
+/profiles-*/
+/user-data-*/
