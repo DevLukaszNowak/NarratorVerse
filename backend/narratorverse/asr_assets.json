@@ -165,6 +165,18 @@
       }
     }
   },
+  "voice_model": {
+    "gender.onnx": {
+      "url": "https://huggingface.co/syntropicsignal-ai/gender-voice-classifier/resolve/412d58a2c62d4d2c54f63fe8519110d1c7b09a6c/gender_classifier_200k.onnx",
+      "size": 670311,
+      "sha256": "e98f8bc6d7960a8a2169368fe4533636903e712790e96dbff81b679ede5de252"
+    },
+    "overlap.onnx": {
+      "url": "https://huggingface.co/onnx-community/pyannote-segmentation-3.0/resolve/733a93b6473d019a773298e08cefa686894b1854/onnx/model_quantized.onnx",
+      "size": 1542308,
+      "sha256": "93a3eb106923c9b76a7d8af07ac337dd24c2d0dcd20f1b6c55f21133e944d658"
+    }
+  },
   "model": {
     "repository": "Systran/faster-whisper-small",
     "revision": "536b0662742c02347bc0e980a01041f333bce120",
@@ -184,6 +196,32 @@
       "vocabulary.txt": {
         "size": 459861,
         "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+      }
+    }
+  },
+  "parakeet": {
+    "repository": "istupakov/parakeet-tdt-0.6b-v3-onnx",
+    "revision": "8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce",
+    "files": {
+      "config.json": {
+        "size": 97,
+        "sha256": "666903c76b9798caf2c210afd4f6cd60b08a8dbf9800ec8d7a3bc0d2148ac466"
+      },
+      "vocab.txt": {
+        "size": 93939,
+        "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+      },
+      "nemo128.onnx": {
+        "size": 139764,
+        "sha256": "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f"
+      },
+      "decoder_joint-model.int8.onnx": {
+        "size": 18202004,
+        "sha256": "eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70"
+      },
+      "encoder-model.int8.onnx": {
+        "size": 652183999,
+        "sha256": "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09"
       }
     }
   }

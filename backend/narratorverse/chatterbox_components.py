@@ -20,6 +20,8 @@ MODEL_FILES = {
 RUNTIME_FILES = ('bin/tts-cli', 'lib/libggml.so.0', 'lib/libggml-base.so.0',
                  'lib/libggml-cpu.so.0', 'lib/libggml-vulkan.so.0')
 INVENTORY_PREFIX = 'share/narratorverse/experiments/chatterbox-v3-vulkan/'
+CPUINFO = Path('/proc/cpuinfo')
+CPU_FLAGS = ('sse4_2', 'avx', 'f16c', 'fma', 'avx2', 'bmi2')
 RECOVERY = 'Aby odzyskać pliki, zainstaluj pełną paczkę Flatpak NarratorVerse-FedoraFixes-full.flatpak.'
 logger = logging.getLogger(__name__)
 
@@ -65,26 +67,40 @@ def _runtime_inventory(root):
         return {}
 
 
+def _missing_cpu_flags():
+    try:
+        text = CPUINFO.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return ()
+    for line in text.splitlines():
+        if line.startswith('flags'):
+            present = set(line.partition(':')[2].split())
+            return tuple(flag for flag in CPU_FLAGS if flag not in present)
+    return ()
+
+
 def _probe_driver(root, environment):
+    cli_ready = False
     try:
         cli = subprocess.run([str(root / 'bin/tts-cli'), '--help'], env=environment,
                              capture_output=True, text=True, timeout=8, check=False)
         if cli.returncode != 0:
             logger.warning('Chatterbox executable probe returned %s: %s', cli.returncode, cli.stderr[-1200:])
-            return 'unavailable', 'Program Chatterbox nie uruchamia się w Flatpaku.'
+            return 'unavailable', 'Program Chatterbox nie uruchamia się w Flatpaku.', False
+        cli_ready = True
         probe = subprocess.run([sys.executable, '-I', '-S', '-B', str(Path(__file__).with_name('chatterbox_vulkan_probe.py')),
                                 str(root / 'lib/libggml-vulkan.so.0')], env=environment,
                                capture_output=True, text=True, timeout=15, check=False)
         if probe.returncode == 0:
             device = json.loads(probe.stdout)['device']
             if isinstance(device, str) and device.strip():
-                return 'available', f'Uruchomiono Vulkan na urządzeniu {device}.'
+                return 'available', f'Uruchomiono Vulkan na urządzeniu {device}.', True
             if device is None:
-                return 'unsupported', 'Flatpak nie widzi sprzętowego urządzenia Vulkan. Sprawdź sterownik karty graficznej i środowisko graficzne Flatpaka.'
+                return 'unsupported', 'Flatpak nie widzi sprzętowego urządzenia Vulkan. Sprawdź sterownik karty graficznej i środowisko graficzne Flatpaka.', True
         logger.warning('Chatterbox Vulkan probe returned %s: %s', probe.returncode, probe.stderr[-1200:])
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as error:
         logger.warning('Chatterbox Vulkan probe failed: %s', error)
-    return 'unavailable', 'Nie udało się uruchomić Vulkan w Flatpaku. Sprawdź sterownik karty graficznej i środowisko graficzne Flatpaka.'
+    return 'unavailable', 'Nie udało się uruchomić Vulkan w Flatpaku. Sprawdź sterownik karty graficznej i środowisko graficzne Flatpaka.', cli_ready
 
 
 def _component(component_id, name, attribution, state, message, size, *, version):
@@ -103,11 +119,17 @@ def chatterbox_component_statuses(root, environment, verified_files):
         state, message, size = 'available', 'Program z katalogu źródłowego. Dostęp do Vulkan jest sprawdzany przy uruchomieniu silnika.', None
     else:
         state, message, size = _check_files(root, RUNTIME_FILES, _runtime_inventory(root), verified_files)
+    cli_ready = state == 'available' and not installed_package
     if state == 'available' and installed_package:
         if os.access(root / 'bin/tts-cli', os.X_OK):
-            state, message = _probe_driver(root, environment)
+            state, message, cli_ready = _probe_driver(root, environment)
         else:
             state, message = 'corrupt', f'Brakuje uprawnień do uruchomienia tts-cli. {RECOVERY}'
     runtime = _component(VULKAN_COMPONENT, 'Chatterbox Vulkan', 'chatterbox.cpp · ggml', state,
                          message, size, version='')
+    missing = _missing_cpu_flags() if cli_ready else ()
+    runtime['cpu_ready'] = cli_ready and not missing
+    runtime['cpu_message'] = (
+        f'Procesor nie obsługuje instrukcji {", ".join(flag.upper().replace("_", ".") for flag in missing)}, '
+        'których Chatterbox potrzebuje do obliczeń na CPU. Wybierz tryb z kartą graficzną.' if missing else '')
     return model, runtime

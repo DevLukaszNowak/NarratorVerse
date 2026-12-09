@@ -1,1 +1,1 @@
-{"main":{"identifier":"main","description":"Local UI event subscriptions only","local":true,"windows":["main"],"permissions":["core:default"]}}
+{"main":{"identifier":"main","description":"Local UI event subscriptions and interface scale only","local":true,"windows":["main"],"permissions":["core:default","core:webview:allow-set-webview-zoom"]}}

@@ -2,6 +2,8 @@
 import hashlib
 import json
 from pathlib import Path
+import re
+import shutil
 from dataclasses import asdict
 from threading import Event
 from urllib.parse import urlparse
@@ -9,14 +11,36 @@ from urllib.request import urlopen
 from game_optimization_linux.services.narrator_components import NarratorComponentManager, _APPROVED_DOWNLOAD_HOSTS
 from game_optimization_linux.config import BUNDLED_NARRATOR_COMPONENTS_DIR
 
+POCKET_COMPONENT_ID = 'tts.pocket'
+
+
+def pocket_component_status(provider, failure=''):
+    available = provider.bundled_available()
+    enabled = provider.installed()
+    message = ('Możesz użyć głosu domyślnego albo dodać próbkę WAV w zakładce Głosy.' if enabled else
+               'Włącz silnik z lokalnych plików paczki.' if available else
+               'Ta paczka nie zawiera kompletnego środowiska Pocket TTS.')
+    return {'component_id': POCKET_COMPONENT_ID, 'name': 'Pocket TTS (CPU)',
+            'state': 'error' if failure else 'available' if enabled else 'not_installed' if available else 'unavailable',
+            'installed': enabled, 'managed': enabled, 'installable': available,
+            'origin': 'bundled' if available else 'missing', 'verified': False,
+            'summary': 'Eksperymentalny polski model 6L INT8.',
+            'message': failure or message, 'version': '4.0.1 · Polish 6L a8630f2',
+            'license_id': 'MIT (silnik), CC BY 4.0 (model)',
+            'attribution': 'Kyutai (silnik), shefowl (polski model)',
+            'download_size_bytes': None, 'installed_size_bytes': None}
+
+
 class ComponentManager(NarratorComponentManager):
     def __init__(self, *args, progress=lambda *_: None, **kwargs):
         super().__init__(*args, **kwargs)
         self.cancelled = Event()
         self.progress = progress
         self.failures = {}
+        self.download_status = ''
+        self._download_done = 0
 
-    def verified_status(self, component_id, runtime, bundled_root=BUNDLED_NARRATOR_COMPONENTS_DIR):
+    def verified_status(self, component_id, runtime, bundled_root=BUNDLED_NARRATOR_COMPONENTS_DIR, *, runtime_problem=''):
         """Do not equate catalog presence or a Python import with an installed model."""
         definition = self._definition(component_id)
         row = asdict(self.status(component_id))
@@ -48,7 +72,7 @@ class ComponentManager(NarratorComponentManager):
             state = 'error' if directory.exists() else 'not_installed'
             message = 'Brak poprawnego manifestu' if directory.exists() else 'Komponent nie jest zainstalowany'
         elif not good: state = 'error'
-        elif not runtime: state, message = 'error', 'Pliki obecne, ale wymagane środowisko wykonawcze jest niedostępne'
+        elif not runtime: state, message = 'error', runtime_problem or 'Pliki obecne, ale wymagane środowisko wykonawcze jest niedostępne'
         else: state, message = 'available', 'Pliki zweryfikowane; środowisko dostępne' if model_component else 'Dostępne w środowisku aplikacji'
         if component_id in self.failures:
             state, message, installed = 'error', self.failures[component_id], False
@@ -80,8 +104,10 @@ class ComponentManager(NarratorComponentManager):
         definition = self._definition(component_id)
         self._check_install_cancelled()
         artifacts = definition.resolved_artifacts()
-        self._download_base = 0
+        self._download_base = self._download_done = 0
         self._download_total = sum(a.size_bytes for a in artifacts)
+        self.download_status = ''
+        self._remove_abandoned_staging(component_id)
         try:
             super().install(component_id)
         except Exception as error:
@@ -93,12 +119,33 @@ class ComponentManager(NarratorComponentManager):
                 for suffix in ('.part', '.verified'):
                     (self.root / '.downloads' / (artifact.sha256 + suffix)).unlink(missing_ok=True)
         finally:
-            self._download_base = self._download_total = 0
+            self._download_base = self._download_total = self._download_done = 0
+            self.download_status = ''
+
+    def _remove_abandoned_staging(self, component_id):
+        """Staging left by a closed or crashed install; one install per component runs at a time."""
+        pattern = re.compile(re.escape(f'.{component_id}-') + r'[A-Za-z0-9_]{8}')
+        if self.root.is_dir():
+            for path in self.root.iterdir():
+                if pattern.fullmatch(path.name) and path.is_dir() and not path.is_symlink():
+                    shutil.rmtree(path, ignore_errors=True)
+
+    def _set_download_status(self, text):
+        self.download_status = text
+        self.progress(self._download_done, getattr(self, '_download_total', 0) or self._download_done)
+
+    def _install_stage(self, stage, artifact=None):
+        from .component_download import artifact_label
+        self._set_download_status(f'Rozpakowywanie: {artifact_label(artifact)}…' if stage == 'unpacking'
+                                  else 'Zapisywanie komponentu…')
 
     def _download_artifact(self, artifact, destination):
         from .component_download import download
         base = getattr(self, '_download_base', 0)
         total = getattr(self, '_download_total', 0) or artifact.size_bytes
+        def progress(size, _):
+            self._download_done = base + size
+            self.progress(base + size, total)
         download(artifact, destination, self.root / '.downloads', self.cancelled,
-                 lambda size, _: self.progress(base + size, total), _APPROVED_DOWNLOAD_HOSTS)
+                 progress, _APPROVED_DOWNLOAD_HOSTS, status=self._set_download_status)
         self._download_base = base + artifact.size_bytes

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pobieranie i instalacja — NarratorVerse</title>
+<meta name="description" content="Pobierz pełny pakiet Flatpak. Do instalacji nie potrzebujesz wcześniejszej wersji NarratorVerse.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#tresc">Przejdź do treści</a>
+
+<header class="site-header">
+  <div class="container site-header-inner">
+    <a class="brand" href="./">
+      <img src="assets/logo-64.png" width="32" height="32" alt="">
+      <span>NarratorVerse</span>
+    </a>
+    <nav class="site-nav" aria-label="Główna nawigacja">
+      <ul>
+        <li><a href="./">Start</a></li>
+        <li><a href="pobieranie.html" aria-current="page">Pobieranie</a></li>
+        <li><a href="instrukcja.html">Instrukcja</a></li>
+        <li><a href="porownanie.html">Porównanie silników</a></li>
+        <li><a href="projekt.html">Projekt</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+
+<main id="tresc">
+  <div class="page-intro">
+    <div class="container">
+      <h1>Pobieranie i instalacja</h1>
+      <p>Pobierz pełny pakiet Flatpak. Do instalacji nie potrzebujesz wcześniejszej wersji NarratorVerse.</p>
+    </div>
+  </div>
+  <div class="container page-layout">
+    <nav class="page-toc" aria-labelledby="spis-tresci">
+      <h2 id="spis-tresci">Na tej stronie</h2>
+      <ul>
+        <li><a href="#wydanie">Pobierz paczkę</a></li>
+        <li><a href="#instalacja">Instalacja</a></li>
+        <li><a href="#wymagania">Wymagania</a></li>
+      </ul>
+    </nav>
+    <article class="page-content">
+      <h2 id="wydanie">Pobierz NarratorVerse 0.3.0</h2>
+      <p>Na GitHubie znajdziesz pełny plik <code>NarratorVerse-0.3.0-beta-x86_64.flatpak</code> i jego sumę SHA-256. Paczka 0.4.0 czeka na zakończenie przygotowań do dystrybucji.</p>
+      <div class="actions">
+        <a class="button button-primary" href="https://github.com/DevLukaszNowak/NarratorVerse/releases/tag/v0.3.0">Otwórz wydanie 0.3.0 na GitHubie</a>
+      </div>
+
+      <h2 id="instalacja">Instalacja</h2>
+      <ol>
+        <li>Zainstaluj Flatpaka, jeśli twoja dystrybucja go nie ma. <a href="https://flatpak.org/setup/">Wybierz dystrybucję na stronie Flatpaka</a>.</li>
+        <li>Jeśli w instalacji użytkownika brakuje Flathuba, dodaj go poleceniem poniżej. Stamtąd Flatpak pobierze środowisko GNOME Platform 49.</li>
+      </ol>
+      <pre tabindex="0" aria-label="Polecenie dodania Flathuba"><code>flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo</code></pre>
+      <ol start="3">
+        <li>Umieść paczkę i plik z sumą SHA-256 w tym samym katalogu. Otwórz w nim terminal. Po sprawdzeniu sumy zainstaluj paczkę i uruchom program.</li>
+      </ol>
+      <pre tabindex="0" aria-label="Polecenia sprawdzenia, instalacji i uruchomienia"><code>sha256sum -c NarratorVerse-0.3.0-beta-x86_64.flatpak.sha256 &amp;&amp;
+flatpak install --user --or-update --bundle ./NarratorVerse-0.3.0-beta-x86_64.flatpak &amp;&amp;
+flatpak run io.github.DevVoidPL.NarratorVerse//beta</code></pre>
+      <p>Do pierwszego odczytu napisów wystarczą pliki z paczki. Składniki rozpoznawania mowy i Supertonic 3 pobierzesz w aplikacji, w zakładce <strong>Komponenty</strong>. Gałąź Flatpaka nosi nazwę <code>beta</code>, więc aktualizacja trafia do tej samej instalacji użytkownika. Odczyt i tłumaczenie działają lokalnie.</p>
+      <p><a href="instrukcja.html#ocr">Zobacz instrukcję odczytu napisów dla 0.4.0</a></p>
+
+      <h2 id="wymagania">Wymagania sprzętowe i systemowe</h2>
+      <dl>
+        <dt>System i miejsce na dysku</dt>
+        <dd>Linux x86_64, Flatpak i GNOME Platform 49. Zostaw miejsce na pobrany plik, zainstalowaną aplikację, środowisko i dodatkowe modele. Rozmiar tych ostatnich sprawdzisz przed instalacją w programie.</dd>
+        <dt>Przechwytywanie obrazu</dt>
+        <dd>PipeWire i działający portal udostępniania ekranu (<code>xdg-desktop-portal</code> z zapleczem dla twojego środowiska graficznego). Do odczytu napisów wskażesz okno lub ekran w systemowym oknie udostępniania.</dd>
+        <dt>Dźwięk gry</dt>
+        <dd>ASR i przyciszanie wymagają dostępu do strumienia gry przez PipeWire z interfejsem PulseAudio.</dd>
+        <dt>Procesor i karta graficzna</dt>
+        <dd>Piper, Supertonic 3 i modele ASR pracują na procesorze. Chatterbox wymaga karty i sterownika obsługujących sprzętowy Vulkan.</dd>
+      </dl>
+      <p>Projekt nie podaje zweryfikowanego progu RAM, VRAM ani wydajności dla każdej gry. Na początek wybierz Pipera i zaznacz sam obszar napisów. Jeśli porównujesz silniki, sprawdź je w tej samej scenie i na tych samych ustawieniach gry.</p>
+      <p><a href="instrukcja.html#problemy">Rozwiązywanie problemów po instalacji</a></p>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container site-footer-inner">
+    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Modele, głosy i zależności mają własne licencje.</p>
+    <ul>
+      <li><a href="projekt.html">Projekt i licencje</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse">Kod źródłowy</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse/issues">Zgłoś problem</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

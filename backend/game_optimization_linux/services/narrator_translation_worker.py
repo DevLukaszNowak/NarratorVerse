@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 import sys
@@ -13,14 +14,14 @@ from game_optimization_linux.services.narrator_translation_units import MAX_UNIT
 
 
 class _BpeTokenizer:
-    def __init__(self, model_file: str) -> None:
+    def __init__(self, model_file: str, *, source_language: str = "en", target_language: str = "pl") -> None:
         from sacremoses.normalize import MosesPunctNormalizer
         from sacremoses.tokenize import MosesDetokenizer, MosesTokenizer
         from subword_nmt.apply_bpe import BPE
 
-        self._normalizer = MosesPunctNormalizer("en")
-        self._tokenizer = MosesTokenizer("en")
-        self._detokenizer = MosesDetokenizer("pl")
+        self._normalizer = MosesPunctNormalizer(source_language)
+        self._tokenizer = MosesTokenizer(source_language)
+        self._detokenizer = MosesDetokenizer(target_language)
         with Path(model_file).open("r", encoding="utf-8") as codes:
             self._bpe = BPE(codes)
 
@@ -45,6 +46,7 @@ class _TranslationEngine:
         *,
         translator_factory: Any = None,
         tokenizer_factory: Any = None,
+        compute_type: str = "auto",
     ) -> None:
         if translator_factory is None:
             import ctranslate2
@@ -55,7 +57,7 @@ class _TranslationEngine:
         self._translator = translator_factory(
             str(model_dir),
             device="cpu",
-            compute_type="auto",
+            compute_type=compute_type,
             inter_threads=1,
             intra_threads=0,
         )
@@ -115,16 +117,27 @@ def _arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--model-dir", type=Path, required=True)
     parser.add_argument("--tokenizer", type=Path, required=True)
     parser.add_argument("--target-prefix", default="")
+    parser.add_argument("--source-language", choices=("en", "es"), default="en")
+    parser.add_argument("--target-language", choices=("en", "pl"), default="pl")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None, *, engine_factory: Any = _TranslationEngine) -> int:
     arguments = _arguments(argv)
     try:
+        language_options = {}
+        if (arguments.source_language, arguments.target_language) != ("en", "pl"):
+            language_options["tokenizer_factory"] = partial(
+                _BpeTokenizer, source_language=arguments.source_language,
+                target_language=arguments.target_language,
+            )
+            # The ES→EN weights emit repeated tokens with automatic INT8 on SSE4.2.
+            language_options["compute_type"] = "float32"
         engine = engine_factory(
             arguments.model_dir,
             arguments.tokenizer,
             arguments.target_prefix,
+            **language_options,
         )
     except Exception as error:
         _write({"status": "error", "message": f"Model initialization failed: {error}"})

@@ -30,6 +30,8 @@ TESSERACT_COMPONENT_ID = "ocr.english-local"
 TESSERACT_MODEL_RELATIVE_PATH = Path("tessdata") / "eng.traineddata"
 TESSERACT_POLISH_COMPONENT_ID = "ocr.polish-local"
 TESSERACT_POLISH_MODEL_RELATIVE_PATH = Path("tessdata") / "pol.traineddata"
+TESSERACT_SPANISH_COMPONENT_ID = "ocr.spanish-local"
+TESSERACT_LANGUAGE_CODES = {"en": "eng", "pl": "pol", "es": "spa"}
 OCR_UPSCALE_FACTOR = 2.0
 
 # The confidence a line must reach to act as the strong reference for the
@@ -517,7 +519,7 @@ class TesseractOcrProvider:
     def available_languages(self) -> tuple[str, ...]:
         return tuple(
             language
-            for language in ("en", "pl")
+            for language in TESSERACT_LANGUAGE_CODES
             if self._model_path(language).is_file()
         )
 
@@ -543,10 +545,8 @@ class TesseractOcrProvider:
         if not executable:
             raise RuntimeError("The Tesseract OCR runtime is unavailable")
         if not model.is_file():
-            language_name = "Polish" if normalized_language == "pl" else "English"
-            raise RuntimeError(
-                f"The verified {language_name} OCR model is not installed"
-            )
+            language_name = {"en": "English", "pl": "Polish", "es": "Spanish"}[normalized_language]
+            raise RuntimeError(f"The verified {language_name} OCR model is not installed")
         started = self._clock()
         image_started = self._clock()
         roi_image = self._frame_image(frame)
@@ -570,7 +570,7 @@ class TesseractOcrProvider:
         )
         preprocessing_ms = image_preprocessing_ms + png_encoding_ms
         encoded_png = bytes(encoded)
-        tesseract_language = "pol" if normalized_language == "pl" else "eng"
+        tesseract_language = TESSERACT_LANGUAGE_CODES[normalized_language]
         source_resolution = self._source_resolution(image)
         persistent = self._persistent_tsv(
             encoded_png,
@@ -713,7 +713,7 @@ class TesseractOcrProvider:
         model = self._model_path(normalized_language)
         if not self.executable or not model.is_file():
             return
-        tesseract_language = "pol" if normalized_language == "pl" else "eng"
+        tesseract_language = TESSERACT_LANGUAGE_CODES[normalized_language]
         with self._worker_lock:
             epoch = self._cancel_epoch
         worker = self._worker_for(model, tesseract_language)
@@ -887,10 +887,14 @@ class TesseractOcrProvider:
             return "en"
         if normalized in {"pl", "pl-pl"}:
             return "pl"
+        if normalized == "es" or normalized.startswith("es-"):
+            return "es"
         raise ValueError(f"The current OCR provider does not support {language}")
 
     def _model_path(self, language: str) -> Path:
         normalized = self._normalized_language(language)
+        if normalized == "es":
+            return self._component_root / TESSERACT_SPANISH_COMPONENT_ID / "tessdata" / "spa.traineddata"
         return self.polish_model_path if normalized == "pl" else self.model_path
 
     def cancel(self) -> None:

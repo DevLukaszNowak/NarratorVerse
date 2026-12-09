@@ -15,6 +15,7 @@ from .mangohud import validate_game_key
 
 NARRATOR_SETTINGS_SCHEMA_VERSION = 1
 NARRATOR_COMPONENT_SCHEMA_VERSION = 1
+POCKET_VOICE_ID = re.compile(r"pocket-(?:default|[0-9a-f]{64})")
 
 
 class NarratorSourceMode(StrEnum):
@@ -25,7 +26,16 @@ class NarratorSourceMode(StrEnum):
 
 class NarratorSubtitleLanguageMode(StrEnum):
     ENGLISH_TO_POLISH = "english_to_polish"
+    SPANISH_TO_POLISH = "spanish_to_polish"
     POLISH = "polish"
+
+    @property
+    def source_language(self) -> str:
+        return {
+            self.ENGLISH_TO_POLISH: "en",
+            self.SPANISH_TO_POLISH: "es",
+            self.POLISH: "pl",
+        }[self]
 
 
 class CaptureSourceType(StrEnum):
@@ -176,6 +186,7 @@ class NarratorGameSettings:
     speech_rate: float = 1.0
     adaptive_speech_rate: bool = True
     adaptive_max_boost: float = 0.50
+    shorten_repetitions: bool = False
     audio_balance_enabled: bool = False
     audio_balance_target: str = ""
     audio_balance_db: float = -12.0
@@ -196,9 +207,12 @@ class NarratorGameSettings:
     stabilization_ms: int = 240
     ocr_min_confidence: float = 0.62
     duplicate_cooldown_ms: int = 4500
+    repeat_guard_enabled: bool = False
+    repeat_guard_ms: int = 4500
     # Speech only: when False a leading "Name:" speaker label is not read.
     read_speaker_names: bool = False
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    pocket_voice_id: str = ""
 
     def __post_init__(self) -> None:
         if self.f5_voice_id not in ("01", "02"):
@@ -207,6 +221,8 @@ class NarratorGameSettings:
             raise ValueError("Nieznany głos Chatterbox")
         if not isinstance(self.supertonic_voice_id, str) or not re.fullmatch(r"M5-02|supertonic-[0-9a-f]{24}", self.supertonic_voice_id):
             raise ValueError("Nieznany głos Supertonic")
+        if not isinstance(self.pocket_voice_id, str) or (self.pocket_voice_id and not POCKET_VOICE_ID.fullmatch(self.pocket_voice_id)):
+            raise ValueError("Nieznany głos Pocket TTS")
         object.__setattr__(self, "game_key", validate_game_key(self.game_key))
         if self.schema_version != NARRATOR_SETTINGS_SCHEMA_VERSION:
             raise ValueError("unsupported narrator settings schema version")
@@ -218,7 +234,7 @@ class NarratorGameSettings:
             raise ValueError("adaptive_speech_rate must be a boolean")
         object.__setattr__(self, "adaptive_max_boost", _finite_number(
             self.adaptive_max_boost, "adaptive_max_boost", 0.0, 1.0))
-        for name in ("audio_balance_enabled", "normalize_narrator"):
+        for name in ("audio_balance_enabled", "normalize_narrator", "shorten_repetitions", "repeat_guard_enabled"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be a boolean")
         if (not isinstance(self.audio_balance_target, str)
@@ -307,6 +323,9 @@ class NarratorGameSettings:
                 60000,
             ),
         )
+        object.__setattr__(self, "repeat_guard_ms", _integer(
+            self.repeat_guard_ms, "repeat_guard_ms", 1000, 10000,
+        ))
 
     @classmethod
     def default(cls, game_key: object) -> NarratorGameSettings:
@@ -354,11 +373,13 @@ class NarratorGameSettings:
             voice_id=str(values.get("voice_id", "")),
             f5_voice_id=values.get("f5_voice_id", "01"),
             chatterbox_voice_id=values.get("chatterbox_voice_id", "02" if values.get("tts_provider_id") == "chatterbox-mtl-v3-vulkan" else "builtin"),
+            pocket_voice_id=values.get("pocket_voice_id", ""),
             supertonic_voice_id=values.get("supertonic_voice_id", "M5-02"),
             volume=values.get("volume", 0.85),
             speech_rate=values.get("speech_rate", 1.0),
             adaptive_speech_rate=values.get("adaptive_speech_rate", True),
             adaptive_max_boost=values.get("adaptive_max_boost", 0.50),
+            shorten_repetitions=values.get("shorten_repetitions", False),
             audio_balance_enabled=values.get("audio_balance_enabled", False),
             audio_balance_target=values.get("audio_balance_target", ""),
             audio_balance_db=values.get("audio_balance_db", -12.0),
@@ -380,6 +401,8 @@ class NarratorGameSettings:
             stabilization_ms=values.get("stabilization_ms", 240),
             ocr_min_confidence=values.get("ocr_min_confidence", 0.62),
             duplicate_cooldown_ms=values.get("duplicate_cooldown_ms", 4500),
+            repeat_guard_enabled=values.get("repeat_guard_enabled", False),
+            repeat_guard_ms=values.get("repeat_guard_ms", 4500),
             read_speaker_names=values.get("read_speaker_names", False),
             updated_at=parsed_updated_at,
         )
@@ -400,11 +423,13 @@ class NarratorGameSettings:
             "voice_id": self.voice_id,
             "f5_voice_id": self.f5_voice_id,
             "chatterbox_voice_id": self.chatterbox_voice_id,
+            "pocket_voice_id": self.pocket_voice_id,
             "supertonic_voice_id": self.supertonic_voice_id,
             "volume": self.volume,
             "speech_rate": self.speech_rate,
             "adaptive_speech_rate": self.adaptive_speech_rate,
             "adaptive_max_boost": self.adaptive_max_boost,
+            "shorten_repetitions": self.shorten_repetitions,
             "audio_balance_enabled": self.audio_balance_enabled,
             "audio_balance_target": self.audio_balance_target,
             "audio_balance_db": self.audio_balance_db,
@@ -417,6 +442,8 @@ class NarratorGameSettings:
             "stabilization_ms": self.stabilization_ms,
             "ocr_min_confidence": self.ocr_min_confidence,
             "duplicate_cooldown_ms": self.duplicate_cooldown_ms,
+            "repeat_guard_enabled": self.repeat_guard_enabled,
+            "repeat_guard_ms": self.repeat_guard_ms,
             "read_speaker_names": self.read_speaker_names,
             "updated_at": self.updated_at.isoformat(),
         }
@@ -718,6 +745,8 @@ class NarratorSessionSnapshot:
     tts_worker_reused: bool | None = None
     tts_audio_duration_ms: float | None = None
     audio_start_ms: float | None = None
+    accepted_to_first_pcm_ms: float | None = None
+    synthesis_total_ms: float | None = None
     accepted_to_audio_start_ms: float | None = None
     confirming_frame_to_audio_start_ms: float | None = None
     first_visible_frame_to_audio_start_ms: float | None = None
@@ -755,6 +784,8 @@ class NarratorSessionSnapshot:
     playback_interrupted: int = 0
     playback_last_result: str = ""
     playback_expected_ms: float | None = None
+    stream_gap_count: int | None = None
+    stream_gap_ms: float | None = None
     playback_actual_ms: float | None = None
     capture_frames_received: int = 0
     capture_stream_errors: int = 0
@@ -878,6 +909,8 @@ class NarratorSessionSnapshot:
             "ttsWorkerReused": self.tts_worker_reused,
             "ttsAudioDurationMs": self.tts_audio_duration_ms,
             "audioStartMs": self.audio_start_ms,
+            "acceptedToFirstPcmMs": self.accepted_to_first_pcm_ms,
+            "synthesisTotalMs": self.synthesis_total_ms,
             "acceptedToAudioStartMs": self.accepted_to_audio_start_ms,
             "confirmingFrameToAudioStartMs": (
                 self.confirming_frame_to_audio_start_ms
@@ -912,6 +945,8 @@ class NarratorSessionSnapshot:
             "playbackInterrupted": self.playback_interrupted,
             "playbackLastResult": self.playback_last_result,
             "playbackExpectedMs": self.playback_expected_ms,
+            "streamGapCount": self.stream_gap_count,
+            "streamGapMs": self.stream_gap_ms,
             "playbackActualMs": self.playback_actual_ms,
             "captureFramesReceived": self.capture_frames_received,
             "captureStreamErrors": self.capture_stream_errors,

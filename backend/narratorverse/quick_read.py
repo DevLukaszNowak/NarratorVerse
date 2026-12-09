@@ -8,6 +8,7 @@ from threading import Event
 
 from PySide6.QtCore import QObject, Signal, Qt
 from game_optimization_linux.config import CONFIG_DIR
+from game_optimization_linux.models.narrator import POCKET_VOICE_ID
 from game_optimization_linux.services.narrator_persistence import _atomic_json_write
 from game_optimization_linux.services.narrator_tts import PIPER_DEFAULT_VOICE_ID, PIPER_PROVIDER_ID
 from .chatterbox_tts import CHATTERBOX_ID, CUSTOM_ID as CHATTERBOX_CUSTOM_ID
@@ -16,7 +17,7 @@ from .tts_router import OcrTtsProvider, provider_epoch, resolve_speech, synthesi
 
 EXAMPLE = 'Cześć! Jestem Voidek. Wklej tekst, a przeczytam go na głos.'
 DEFAULTS = {'tts_provider_id': PIPER_PROVIDER_ID, 'voice_id': PIPER_DEFAULT_VOICE_ID,
-            'chatterbox_voice_id': 'builtin', 'supertonic_voice_id': VOICE_ID,
+            'chatterbox_voice_id': 'builtin', 'supertonic_voice_id': VOICE_ID, 'pocket_voice_id': '',
             'speech_rate': 1.0, 'volume': .85, 'noise_scale': None, 'noise_w_scale': None}
 MAX_TEXT = 10000
 
@@ -36,7 +37,7 @@ def validate_options(values):
             if type(value) not in (int, float) or not 0 <= value <= 2:
                 raise ValueError('Zmienność głosu musi mieścić się między 0 a 2.')
             result[key] = float(value)
-    for key in ('voice_id', 'chatterbox_voice_id', 'supertonic_voice_id'):
+    for key in ('voice_id', 'chatterbox_voice_id', 'supertonic_voice_id', 'pocket_voice_id'):
         value = result[key]
         if not isinstance(value, str) or len(value) > 128 or any(c in value for c in '\r\n\0'):
             raise ValueError('Wybierz głos')
@@ -45,7 +46,9 @@ def validate_options(values):
         raise ValueError('Wybierz głos Chatterbox')
     if result['supertonic_voice_id'] != VOICE_ID and not SUPERTONIC_CUSTOM_ID.fullmatch(result['supertonic_voice_id']):
         raise ValueError('Wybierz głos Supertonic 3')
-    if result['tts_provider_id'] not in ('', PIPER_PROVIDER_ID, CHATTERBOX_ID, SUPERTONIC_ID):
+    if result['pocket_voice_id'] and not POCKET_VOICE_ID.fullmatch(result['pocket_voice_id']):
+        raise ValueError('Wybierz głos Pocket TTS')
+    if result['tts_provider_id'] not in ('', PIPER_PROVIDER_ID, CHATTERBOX_ID, SUPERTONIC_ID, 'pocket'):
         raise ValueError('Wybierz silnik mowy')
     result['tts_provider_id'] = result['tts_provider_id'] or PIPER_PROVIDER_ID
     return {key: result[key] for key in DEFAULTS}
@@ -112,7 +115,7 @@ class QuickRead(QObject):
             OcrTtsProvider.require_voice(provider, voice)
         except RuntimeError as error:
             self.state = 'error'
-            self.required = {SUPERTONIC_ID: SUPERTONIC_COMPONENT, CHATTERBOX_ID: 'tts.chatterbox'}.get(
+            self.required = {'pocket': 'tts.pocket', SUPERTONIC_ID: SUPERTONIC_COMPONENT, CHATTERBOX_ID: 'tts.chatterbox'}.get(
                 selected['tts_provider_id'], 'tts.voidek' if voice == DEFAULTS['voice_id'] else 'custom-voice')
             self.error = str(error)
             self.notify()

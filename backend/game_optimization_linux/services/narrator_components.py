@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 from dataclasses import dataclass
 import hashlib
 import json
@@ -27,11 +28,23 @@ from game_optimization_linux.models.narrator import (
 from .narrator_persistence import _atomic_json_write
 
 
+def _sync_filesystem(path: Path) -> None:
+    """Flush a staged component in one call; one fsync per extracted file took minutes on slow disks."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        syncfs = getattr(ctypes.CDLL(None, use_errno=True), "syncfs", None)
+        if syncfs is None or syncfs(descriptor) != 0:
+            os.sync()
+    finally:
+        os.close(descriptor)
+
+
 _COMPONENT_ID = re.compile(r"^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
 _APPROVED_DOWNLOAD_HOSTS = frozenset(
     {
         "raw.githubusercontent.com",
         "files.pythonhosted.org",
+        "download-r2.pytorch.org",
         "data.argosopentech.com",
         "huggingface.co",
 
@@ -59,6 +72,8 @@ class NarratorComponentArtifact:
     size_bytes: int
     target_relative_path: str = ""
     archive_format: str = ""
+    archive_max_files: int = _MAX_ARCHIVE_FILES
+    archive_max_bytes: int = _MAX_ARCHIVE_SIZE
 
     def __post_init__(self) -> None:
         parsed = urlparse(self.source_url)
@@ -221,6 +236,25 @@ DEFAULT_NARRATOR_COMPONENTS = (
         message="Verified 4.5 MiB Polish tessdata_fast model",
     ),
     NarratorComponentDefinition(
+        component_id="ocr.spanish-local",
+        kind=NarratorComponentKind.OCR,
+        name="Tesseract · hiszpański",
+        license_id="Apache-2.0",
+        runtime_license_id="Apache-2.0",
+        artifact_license_id="Apache-2.0",
+        version="tessdata_fast-8741641",
+        download_size_bytes=2_294_433,
+        source_url=(
+            "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/"
+            "87416418657359cb625c412a48b6e1d6d41c29bd/spa.traineddata"
+        ),
+        sha256="6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464",
+        target_relative_path="tessdata/spa.traineddata",
+        attribution="Tesseract OCR and tessdata_fast, Apache License 2.0",
+        install_ready=True,
+        message="Verified Spanish tessdata_fast model",
+    ),
+    NarratorComponentDefinition(
         component_id="translation.opus-en-pl",
         kind=NarratorComponentKind.TRANSLATION,
         name="Argos OPUS English to Polish",
@@ -243,6 +277,33 @@ DEFAULT_NARRATOR_COMPONENTS = (
                 ),
                 sha256="85d865369326b6d8220876fbd7bc552fa5ec8b99e81161fab4a26f78187cedbc",
                 size_bytes=67_294_886,
+                archive_format="zip",
+            ),
+        ),
+    ),
+    NarratorComponentDefinition(
+        component_id="translation.opus-es-en",
+        kind=NarratorComponentKind.TRANSLATION,
+        name="Argos OPUS · hiszpański → angielski",
+        license_id="CC-BY-4.0",
+        runtime_license_id="MIT / Apache-2.0",
+        artifact_license_id="CC-BY-4.0",
+        version="1.9",
+        download_size_bytes=285_208_831,
+        attribution=(
+            "OPUS-MT Castilian to English model by Jörg Tiedemann and "
+            "Santhosh Thottingal, CC BY 4.0"
+        ),
+        install_ready=True,
+        message="Verified Argos OPUS model for the first step of Spanish to Polish translation",
+        artifacts=(
+            NarratorComponentArtifact(
+                source_url=(
+                    "https://data.argosopentech.com/argospm/v1/"
+                    "translate-es_en-1_9.argosmodel"
+                ),
+                sha256="c54df2b62fceaf54a3ce5d97db6bf56efd7940063329f6778f4212d2acb370d4",
+                size_bytes=285_208_831,
                 archive_format="zip",
             ),
         ),
@@ -555,8 +616,15 @@ class NarratorComponentManager:
             for index, artifact in enumerate(definition.resolved_artifacts()):
                 downloaded = staging / f".artifact-{index}"
                 self._download_artifact(artifact, downloaded)
+                stage = getattr(self, "_install_stage", None)
                 if artifact.archive_format == "zip":
-                    installed_files.extend(self._extract_zip(downloaded, staging))
+                    if callable(stage):
+                        stage("unpacking", artifact)
+                    installed_files.extend(self._extract_zip(
+                        downloaded, staging,
+                        max_files=artifact.archive_max_files,
+                        max_bytes=artifact.archive_max_bytes,
+                    ))
                     downloaded.unlink()
                 else:
                     relative = Path(artifact.target_relative_path)
@@ -575,6 +643,9 @@ class NarratorComponentManager:
                 raise RuntimeError("The narrator component contains no installable files")
             before_commit = getattr(self, '_check_install_cancelled', None)
             if callable(before_commit): before_commit()
+            stage = getattr(self, "_install_stage", None)
+            if callable(stage):
+                stage("finishing")
             _atomic_json_write(
                 staging / "component.json",
                 {
@@ -601,6 +672,7 @@ class NarratorComponentManager:
                     "files": installed_files,
                 },
             )
+            _sync_filesystem(staging)
             if callable(before_commit): before_commit()
             if backup.exists():
                 shutil.rmtree(backup)
@@ -656,7 +728,13 @@ class NarratorComponentManager:
             raise RuntimeError("The component download failed SHA-256 verification")
 
     @staticmethod
-    def _extract_zip(archive: Path, destination: Path) -> list[dict[str, Any]]:
+    def _extract_zip(
+        archive: Path,
+        destination: Path,
+        *,
+        max_files: int = _MAX_ARCHIVE_FILES,
+        max_bytes: int = _MAX_ARCHIVE_SIZE,
+    ) -> list[dict[str, Any]]:
         if not zipfile.is_zipfile(archive):
             raise RuntimeError("The component archive is not a valid ZIP file")
         seen: set[str] = set()
@@ -683,11 +761,11 @@ class NarratorComponentManager:
                 if duplicate_key in seen:
                     raise RuntimeError("The component archive contains duplicate paths")
                 seen.add(duplicate_key)
-                if len(seen) > _MAX_ARCHIVE_FILES:
+                if len(seen) > max_files:
                     raise RuntimeError("The component archive contains too many files")
                 if not info.is_dir():
                     planned_size += info.file_size
-                    if planned_size > _MAX_ARCHIVE_SIZE:
+                    if planned_size > max_bytes:
                         raise RuntimeError("The extracted component would be too large")
                 entries.append((info, relative))
             installed: list[dict[str, Any]] = []
@@ -713,7 +791,6 @@ class NarratorComponentManager:
                         digest.update(chunk)
                         output.write(chunk)
                     output.flush()
-                    os.fsync(output.fileno())
                 if size != info.file_size:
                     raise RuntimeError("The extracted file size is incomplete")
                 os.chmod(output_path, 0o644)

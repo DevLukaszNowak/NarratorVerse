@@ -9,7 +9,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_ID = 'io.github.DevVoidPL.NarratorVerse'
-COMPONENTS = ('ocr.english-local', 'ocr.polish-local', 'ocr.rapidocr-local', 'translation.opus-en-pl', 'tts.voidek')
+COMPONENTS = ('translation.opus-en-pl', 'tts.voidek')
 APPROVED_STYLE = Path('backend/narratorverse/assets/supertonic/Supertonic3-M5-02.json')
 APPROVED_STYLE_SHA256 = '35fcc0a9f65eb7e693a2aac17b30d6b9ce8cf5bb21953190cf08bc12d2ab15a0'
 
@@ -106,12 +106,15 @@ def stage_chatterbox(app, library_dir, cli_path):
 
 def audit_snapshot(destination):
     app = Path(destination) / 'share/narratorverse'
-    forbidden = ('tts.custom-voices', 'tts.supertonic3', 'Supertonic3-M5-02.json',
+    forbidden = ('tts.custom-voices', 'chatterbox-voices', 'tts.supertonic3',
+                 'tts.supertonic3-match', 'Supertonic3-M5-02.json',
                  '.private', 'reference', 'accepted-references',
                  'profiles.json', 'capture-grants.json', 'translation-cache.sqlite3',
                  'quickmt-en-pl', 'src.spm.model', 'tgt.spm.model')
     for path in Path(destination).rglob('*'):
         if path.is_symlink(): raise RuntimeError(f'Unexpected staged symlink: {path}')
+        if path.name == '__pycache__' or path.suffix == '.pyc':
+            raise RuntimeError(f'Python cache is not included in this package: {path}')
         if path == app / APPROVED_STYLE:
             if hashlib.sha256(path.read_bytes()).hexdigest() != APPROVED_STYLE_SHA256:
                 raise RuntimeError('Wrong SHA-256 for the approved Supertonic M5-02 style')
@@ -120,7 +123,9 @@ def audit_snapshot(destination):
             if part not in forbidden: continue
             public_chatterbox_voice = (part == 'reference'
                                        and path.is_relative_to(app / 'experiments/chatterbox-v3-vulkan/reference'))
-            if not public_chatterbox_voice:
+            pocket_quantized_code = (part == 'reference' and path.is_relative_to(
+                app / 'pocket/lib/python3.14/site-packages/torch/ao/nn/quantized/reference'))
+            if not (public_chatterbox_voice or pocket_quantized_code):
                 raise RuntimeError(f'Forbidden package input: {path}')
         forbidden_f5 = {
             'f5_assets.py', 'f5_data', 'f5_diagnostics.py', 'f5_tts.py',

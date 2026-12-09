@@ -1,4 +1,4 @@
-"""Local English to Polish translation backed by CTranslate2."""
+"""Local Argos translation backed by CTranslate2."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from game_optimization_linux.models.narrator import TranslationResult
 
 
 ARGOS_TRANSLATION_COMPONENT_ID = "translation.opus-en-pl"
+ARGOS_SPANISH_COMPONENT_ID = "translation.opus-es-en"
 ARGOS_TRANSLATION_MODEL_VERSION = "1.9"
 ARGOS_TRANSLATION_PROVIDER_ID = "argos-ctranslate2-en-pl-1.9-units-v1"
 
@@ -41,7 +42,18 @@ def _translation_runtime_available() -> bool:
         return False
 
 
-def _model_layout(component_path: Path) -> tuple[Path, Path, str] | None:
+def translation_available(provider, source_language: str) -> bool:
+    if source_language == "en":
+        return bool(provider.available)
+    if source_language == "pl":
+        return True
+    available = getattr(provider, "language_available", None)
+    return bool(callable(available) and available(source_language))
+
+
+def _model_layout(
+    component_path: Path, source: str = "en", target: str = "pl",
+) -> tuple[Path, Path, str] | None:
     roots = [component_path]
     if component_path.is_dir():
         roots.extend(
@@ -59,8 +71,8 @@ def _model_layout(component_path: Path) -> tuple[Path, Path, str] | None:
             continue
         if (
             isinstance(metadata, dict)
-            and str(metadata.get("from_code", "")).casefold() == "en"
-            and str(metadata.get("to_code", "")).casefold() == "pl"
+            and str(metadata.get("from_code", "")).casefold() == source
+            and str(metadata.get("to_code", "")).casefold() == target
             and str(metadata.get("package_version", "")) == ARGOS_TRANSLATION_MODEL_VERSION
             and tokenizer.is_file()
             and (model_dir / "config.json").is_file()
@@ -84,17 +96,24 @@ class _SubprocessTranslationWorker:
         startup_timeout: float = 30.0,
         request_timeout: float = 60.0,
         worker_module: str = "game_optimization_linux.services.narrator_translation_worker",
+        source_language: str = "en",
+        target_language: str = "pl",
     ) -> None:
         self._worker_module = worker_module
         self._model_dir = Path(model_dir)
         self._tokenizer_path = Path(tokenizer_path)
         self._target_prefix = target_prefix
+        self._language_arguments = (
+            ["--source-language", source_language, "--target-language", target_language]
+            if (source_language, target_language) != ("en", "pl") else []
+        )
         self._executable = executable
         self._startup_timeout = startup_timeout
         self._request_timeout = request_timeout
         self._io_lock = Lock()
         self._state_lock = Lock()
         self._process: subprocess.Popen[str] | None = None
+        self._cancelled = False
         self._next_request_id = 0
 
     def translate(self, text: str, *, beam_size: int) -> str:
@@ -129,6 +148,7 @@ class _SubprocessTranslationWorker:
 
     def cancel(self) -> None:
         with self._state_lock:
+            self._cancelled = True
             process = self._process
             self._process = None
         self._terminate(process)
@@ -138,6 +158,8 @@ class _SubprocessTranslationWorker:
 
     def _ensure_process(self) -> subprocess.Popen[str]:
         with self._state_lock:
+            if self._cancelled:
+                raise RuntimeError("The translation worker was cancelled")
             process = self._process
             if process is not None and process.poll() is None:
                 return process
@@ -152,6 +174,7 @@ class _SubprocessTranslationWorker:
                     str(self._tokenizer_path),
                     "--target-prefix",
                     self._target_prefix,
+                    *self._language_arguments,
                 ],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -223,7 +246,7 @@ class _SubprocessTranslationWorker:
 
 
 class ArgosCTranslate2TranslationProvider:
-    """CPU translation using an audited, extracted Argos EN to PL package."""
+    """CPU translation to Polish using the verified Argos packages."""
 
     provider_id = ARGOS_TRANSLATION_PROVIDER_ID
     component_id = ARGOS_TRANSLATION_COMPONENT_ID
@@ -236,6 +259,7 @@ class ArgosCTranslate2TranslationProvider:
         component_root: Path = NARRATOR_COMPONENTS_DIR,
         *,
         component_path: Path | None = None,
+        spanish_component_path: Path | None = None,
         runtime_available: Callable[[], bool] = _translation_runtime_available,
         worker_factory: Callable[[Path, Path, str], TranslationWorker] | None = None,
         clock: Callable[[], float] = time.monotonic,
@@ -246,10 +270,11 @@ class ArgosCTranslate2TranslationProvider:
             else Path(component_root) / self.component_id
         )
         self._runtime_available = runtime_available
+        self._spanish_component_path = spanish_component_path
         self._worker_factory = worker_factory or _SubprocessTranslationWorker
         self._clock = clock
         self._worker_lock = Lock()
-        self._worker: TranslationWorker | None = None
+        self._workers: dict[str, TranslationWorker] = {}
 
     @property
     def available(self) -> bool:
@@ -257,6 +282,20 @@ class ArgosCTranslate2TranslationProvider:
 
     def _layout(self) -> tuple[Path, Path, str] | None:
         return _model_layout(self._component_path)
+
+    def _spanish_layout(self) -> tuple[Path, Path, str] | None:
+        if self._spanish_component_path is None:
+            return None
+        return _model_layout(self._spanish_component_path, "es", "en")
+
+    @property
+    def spanish_model_available(self) -> bool:
+        return self._spanish_layout() is not None
+
+    def language_available(self, source: str) -> bool:
+        return self.available and (
+            source == "en" or (source == "es" and self.spanish_model_available)
+        )
 
     @property
     def status_message(self) -> str:
@@ -276,8 +315,11 @@ class ArgosCTranslate2TranslationProvider:
     ) -> TranslationResult:
         source = source_language.strip().casefold()
         target = target_language.strip().casefold()
-        if (source, target) != ("en", "pl"):
-            raise ValueError("The current translation model supports English to Polish only")
+        if target != "pl" or not (
+            source == "en" or (source == "es" and self._spanish_component_path is not None)
+        ):
+            supported = "English or Spanish to Polish" if self._spanish_component_path else "English to Polish"
+            raise ValueError(f"The current translation provider supports {supported} only")
         normalized = '\n'.join(
             ' '.join(line.split()) for line in str(text).splitlines() if line.strip()
         )
@@ -293,50 +335,56 @@ class ArgosCTranslate2TranslationProvider:
         layout = self._layout()
         if layout is None:
             raise RuntimeError("The verified English to Polish model is not installed")
+        spanish_layout = self._spanish_layout() if source == "es" else None
+        if source == "es" and spanish_layout is None:
+            raise RuntimeError("The verified Spanish to English model is not installed")
         started = self._clock()
-        worker = self._get_worker(*layout)
-        translated = worker.translate(
-            normalized,
-            beam_size=4 if profile == "balanced" else 1,
-        )
+        beam_size = 4 if profile == "balanced" else 1
+        worker, spanish = self._get_workers(layout, spanish_layout)
+        intermediate = spanish.translate(normalized, beam_size=beam_size) if spanish else normalized
+        translated = worker.translate(intermediate, beam_size=beam_size)
         return TranslationResult(
             source_text=normalized,
             translated_text=translated,
-            source_language="en",
-            target_language="pl",
+            source_language=source,
+            target_language=target,
             provider_id=self.provider_id,
             elapsed_ms=max(0.0, (self._clock() - started) * 1000.0),
         )
 
     def cancel(self) -> None:
         with self._worker_lock:
-            worker = self._worker
-            self._worker = None
-        if worker is not None:
+            workers, self._workers = self._workers, {}
+        for worker in workers.values():
             worker.cancel()
 
     def close(self) -> None:
         with self._worker_lock:
-            worker = self._worker
-            self._worker = None
-        if worker is not None:
+            workers, self._workers = self._workers, {}
+        for worker in workers.values():
             worker.close()
 
-    def _get_worker(
-        self, model_dir: Path, tokenizer: Path, target_prefix: str
-    ) -> TranslationWorker:
+    def _get_workers(
+        self,
+        layout: tuple[Path, Path, str],
+        spanish_layout: tuple[Path, Path, str] | None,
+    ) -> tuple[TranslationWorker, TranslationWorker | None]:
         with self._worker_lock:
-            if self._worker is None:
-                self._worker = self._worker_factory(
-                    model_dir, tokenizer, target_prefix
+            if "en" not in self._workers:
+                self._workers["en"] = self._worker_factory(*layout)
+            if spanish_layout is not None and "es" not in self._workers:
+                self._workers["es"] = _SubprocessTranslationWorker(
+                    *spanish_layout, source_language="es", target_language="en",
                 )
-            return self._worker
+            return self._workers["en"], self._workers["es"] if spanish_layout is not None else None
 
 
 __all__ = [
+    "ARGOS_SPANISH_COMPONENT_ID",
     "ARGOS_TRANSLATION_COMPONENT_ID",
     "ARGOS_TRANSLATION_MODEL_VERSION",
     "ARGOS_TRANSLATION_PROVIDER_ID",
     "ArgosCTranslate2TranslationProvider",
     "TranslationWorker",
+    "translation_available",
 ]
