@@ -46,7 +46,7 @@ class RapidOcrProvider:
             return False
 
     def _language_available(self, language: str) -> bool:
-        return (language in {"en", "eng", "pl", "pol"}
+        return (language in {"en", "eng", "pl", "pol", "es", "spa"}
                 and all(importlib.util.find_spec(name) is not None
                         for name in ("rapidocr", "onnxruntime"))
                 and all((self.model_directory / name).is_file()
@@ -56,7 +56,7 @@ class RapidOcrProvider:
 
     @property
     def status_message(self) -> str:
-        return ("RapidOCR English and Polish subtitle OCR is ready" if self.available
+        return ("RapidOCR English, Polish and Spanish subtitle OCR is ready" if self.available
                 else "Install the verified RapidOCR models and runtime")
 
     def _client(self, language: str) -> TesseractWorkerClient:

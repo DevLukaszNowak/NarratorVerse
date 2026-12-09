@@ -1,5 +1,17 @@
 # Historia wydań
 
+## 0.4.0
+
+- Nowy układ z osobnymi zakładkami OCR, ASR, Szybki odczyt, Głosy i Modele. Skalę interfejsu można zmienić w ustawieniach.
+- Tłumaczenie z hiszpańskiego na polski w OCR i ASR. Argos tłumaczy przez angielski.
+- W ASR do wyboru są Whisper Small i Parakeet v3. Środowisko i modele instaluje się osobno. Pobieranie można anulować i wznowić. Eksperymentalny lektor dwugłosowy może dobierać jeden z dwóch wybranych głosów do rozpoznanego fragmentu mowy.
+- OCR lepiej rozpoznaje dalszy ciąg napisu i odróżnia go od nowej kwestii. Do istniejącej deduplikacji doszła opcjonalna blokada ponownego odczytu po rozpoczęciu poprzedniego oraz skracanie powtórzeń w jednej kwestii.
+- Bibliotekę głosów można filtrować. Import głosu Chatterbox z WAV jest teraz w zakładce Głosy. Przed wyborem pliku podajesz nazwę i potwierdzasz prawo do użycia nagrania. Chatterbox ma tryby Szybkość i Jakość, a Supertonic 3 ma eksperymentalne dopasowanie stylu z WAV.
+- W **Modelach** można włączyć eksperymentalny Pocket Polish 6L INT8 z gotowym głosem i lokalnym importem WAV. W OCR aplikacja rozgrzewa Pocket przed pierwszym odczytem.
+- Ustawienie balansu lektora i gry jest dostępne w OCR i ASR. Oba panele zapisują je w tym samym profilu.
+
+ASR pozostaje w wersji alfa. Rozpoznawanie zależy od jakości dźwięku, a szybkie dialogi mogą przepełnić kolejkę odczytu.
+
 ## 0.3.0-beta
 
 Zmiany od publicznego `0.2.0-beta.1`:

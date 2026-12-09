@@ -21,7 +21,7 @@ export const ui:Record<string,string> = {
  quickConflict:'Trwa Szybki odczyt. Zatrzymaj go przed czytaniem napisów.',
  importHint:'Zaznacz razem plik .onnx i pasujący .onnx.json (Ctrl + kliknięcie). Po sprawdzeniu zostaną skopiowane do danych aplikacji.',
  importVoice:'Importuj nowy głos…',advanced:'Opcje zaawansowane',
- recognitionHint:'Wybierz silnik i język napisów. Mowa wyjściowa jest po polsku; angielskie napisy mogą być tłumaczone lokalnie.',
+ recognitionHint:'Wybierz silnik i język napisów. Angielskie i hiszpańskie napisy są tłumaczone lokalnie na polski.',
  modeHint:'Automatyczne przygotowanie dopasowuje obraz do napisów. Tryb klasyczny zostaw do porównania trudnych przypadków.',
  profileHint:'Osobny profil zachowuje ustawienia czytania, obszar napisów i wybór aplikacji audio.',
  backendDown:'Brak połączenia z silnikiem. Spróbuj odświeżyć; jeśli proces się zamknął, uruchom aplikację ponownie.',

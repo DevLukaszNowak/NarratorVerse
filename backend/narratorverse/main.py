@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import hashlib
 import logging
+from logging.handlers import RotatingFileHandler
+import math
 import os
 from pathlib import Path
 import signal
@@ -22,15 +24,21 @@ from game_optimization_linux.services.narrator_capture import PortalScreenCaptur
 from game_optimization_linux.services.narrator_portal import QtPortalScreenCastBackend
 from game_optimization_linux.services.narrator_ocr import TesseractOcrProvider
 from game_optimization_linux.services.narrator_rapidocr import RapidOcrProvider
-from game_optimization_linux.services.narrator_translation import ArgosCTranslate2TranslationProvider
-from game_optimization_linux.services.narrator_tts import PiperPolishTtsProvider, validate_piper_voice_config
+from game_optimization_linux.services.narrator_translation import (
+    ARGOS_SPANISH_COMPONENT_ID, ArgosCTranslate2TranslationProvider,
+)
+from game_optimization_linux.services.narrator_tts import PiperPolishTtsProvider, piper_voice_metadata
 from .pipeline import StandalonePipeline
 from game_optimization_linux.services.narrator_persistence import CaptureGrantRepository
 from game_optimization_linux.services.narrator_region import encode_region_preview
 from .profiles import Profiles
 from .protocol import Writer, decode, MAX_FRAME
-from .components import ComponentManager
-from .chatterbox_tts import CHATTERBOX_ID, ChatterboxTtsProvider
+from .components import ComponentManager, POCKET_COMPONENT_ID, pocket_component_status
+from .pocket_tts import PocketTtsProvider
+from .chatterbox_tts import (CHATTERBOX_ID, CHATTERBOX_PERFORMANCE_MODES, CHATTERBOX_DEVICE_MODES, ChatterboxTtsProvider,
+                            performance_diagnostics_enabled, performance_event, validate_voice_name)
+from .supertonic_clone import SupertonicClone, VoiceCloneJob, VOICE_BASES
+from .supertonic_match_assets import MATCH_COMPONENT_ID, match_component, match_runtime_present
 from .chatterbox_components import MODEL_COMPONENT as CHATTERBOX_MODEL, VULKAN_COMPONENT as CHATTERBOX_VULKAN
 from .supertonic_tts import (COMPONENT_ID as SUPERTONIC_COMPONENT, SUPERTONIC_ID,
                             STYLE_FILENAME, VOICE_ID as SUPERTONIC_VOICE,
@@ -44,8 +52,88 @@ from .runtime_checks import native_runtimes, tesseract_runtime
 from .audio_balance import AudioBalance, list_targets, normalize_speech
 from .experiments import ExperimentOptions, DialogueTrace
 from .asr_panel import AsrPanel
-from .asr_assets import ASR_MODEL_ID, ASR_RUNTIME_ID, asr_component_definitions
-from .asr_process import asr_runtime_available, legacy_asr_requested, list_applications
+from .asr_assets import (ASR_ENGINE_MODELS, ASR_MODEL_ID, ASR_PARAKEET_ID, ASR_RUNTIME_ID, ASR_VOICE_MODEL_ID,
+                         asr_component_definitions, describe_asr_rows)
+from .asr_process import asr_runtime_status, legacy_asr_requested, list_applications
+
+_PLAYBACK_TIMINGS = ('accepted_to_speech_ms', 'recognized_to_speech_ms', 'frame_to_speech_ms', 'audio_queue_wait_ms')
+_DROP_REASONS = {
+    'dialogue_dropped': frozenset({'queue_overflow', 'stale_queue', 'previous_audio_failed', 'tts_unavailable',
+                                   'translation_failed', 'translation_empty', 'tts_text_empty',
+                                   'same_crop_repetition', 'tts_failed', 'playback_submission_failed'}),
+    'audio_dropped': frozenset({'queue_overflow', 'capture_paused'}),
+    'audio_failed': frozenset({'unsupported_format', 'no_output_device', 'format_not_supported',
+                               'buffer_open_failed', 'refill_stalled', 'backend_error'}),
+    'audio_truncated': frozenset({'ended_early'}),
+    'ocr_rejected': frozenset({'recent_playback'}),
+}
+_RENAMED_DROPS = {'tts_same_crop_repetition': 'same_crop_repetition', 'tts_failed': 'tts_failed',
+                  'playback_submission_failed': 'playback_submission_failed'}
+_ACCEPT_REASONS = frozenset({'new_episode_consensus', 'progressive_suffix'})
+_ERROR_TYPES = frozenset({'RuntimeError', 'ValueError', 'OSError', 'TimeoutError', 'BrokenPipeError', 'ConnectionError'})
+_FUNNEL_KEYS = ('observations', 'rejectedEmpty', 'rejectedLowConfidence', 'rejectedNoStrongLine',
+                'rejectedDespiteStrongLine', 'rejectedDuplicate', 'candidateStarted', 'candidateAbandoned',
+                'candidateReplacedDissimilar', 'accepted', 'ttsSubmitted', 'playedToCompletion',
+                'supersededInAudioQueue')
+_REJECTION_KEYS = ('empty', 'noise', 'low_confidence', 'min_alphabetic', 'digit_ratio', 'symbol_ratio',
+                   'isolated_fragments', 'alphanumeric_noise', 'alphabetic_noise', 'unstable', 'duplicate',
+                   'recent_playback')
+
+
+def _identifier(value):
+    return value if type(value) is int and value >= 0 else None
+
+
+def _counts(values, names):
+    values = values if isinstance(values, dict) else {}
+    return {name: values[name] for name in names if _identifier(values.get(name)) is not None}
+
+
+def _code(value, allowed):
+    return value if isinstance(value, str) and value in allowed else 'other'
+
+
+def ocr_performance_event(event, data):
+    ids = {name: data[name] for name in ('phrase_id', 'episode_id', 'merged_into_id')
+           if _identifier(data.get(name)) is not None}
+    if event == 'playback_started':
+        timings = {key: data.get(key) for key in _PLAYBACK_TIMINGS}
+        return 'ocr_playback', {**{key: value if type(value) in (int, float) else None
+                                   for key, value in timings.items()}, **ids}
+    if event == 'session_stopped':
+        return 'ocr_funnel', {'funnel': _counts(data.get('funnel'), _FUNNEL_KEYS),
+                              'rejections': _counts(data.get('ocr_rejections'), _REJECTION_KEYS)}
+    if event == 'dialogue_merged':
+        return 'ocr_merged', ids
+    if event == 'ocr_decision':
+        if data.get('decision') == 'accepted' and _code(data.get('reason'), _ACCEPT_REASONS) != 'other':
+            return 'ocr_accepted', {'reason': data['reason'], **ids}
+        if data.get('decision') != 'rejected_recent_repeat':
+            return None
+        stage, reason = 'ocr_rejected', 'recent_playback'
+    elif event in _RENAMED_DROPS:
+        stage, reason = 'dialogue_dropped', _RENAMED_DROPS[event]
+    elif event == 'dialogue_dropped':
+        stage, reason = event, data.get('reason')
+    elif data.get('origin') != 'dialogue':
+        return None
+    elif event == 'audio_dropped' and _code(data.get('reason'), _DROP_REASONS['audio_dropped']) != 'other':
+        stage, reason = event, data['reason']
+    elif event == 'sink_failure':
+        stage, reason = 'audio_failed', data.get('cause')
+    elif event == 'sink_terminal' and data.get('cause') == 'ended_early':
+        stage, reason = 'audio_truncated', 'ended_early'
+    else:
+        return None
+    fields = {'stage': stage, 'reason': _code(reason, _DROP_REASONS[stage]), **ids}
+    if 'error_type' in data:
+        fields['error_type'] = _code(data['error_type'], _ERROR_TYPES)
+    age = data.get('queue_age_ms')
+    if type(age) is int and age >= 0 or type(age) is float and math.isfinite(age) and age >= 0:
+        fields['queue_age_ms'] = round(age, 1)
+    return 'ocr_drop', fields
+
+
 
 class NoGameRequirement:
     def is_active(self, _profile_id): return True
@@ -85,8 +173,9 @@ class AuxiliaryAudio:
 
 
 class AudioGate:
-    def __init__(self, audio, capture, balance=None):
+    def __init__(self, audio, capture, balance=None, *, dropped=None):
         self.audio, self.capture, self.balance = audio, capture, balance
+        self.dropped = dropped
         self.auxiliary = AuxiliaryAudio(self)
         self.normalize = False
         self.record_pcm = None
@@ -97,10 +186,15 @@ class AudioGate:
 
     def play(self, pcm, **kwargs):
         if self.capture.reading:
-            pcm = normalize_speech(pcm) if self.normalize else pcm
+            pcm = normalize_speech(pcm) if self.normalize and kwargs.get("stream") is None else pcm
             if self.record_pcm and pcm.provider_id == SUPERTONIC_ID:
                 self.record_pcm(pcm, kwargs['request_id'])
             self.play_output(pcm, **kwargs)
+        elif self.dropped is not None:
+            try:
+                self.dropped(kwargs['request_id'])
+            except Exception:
+                logging.getLogger(__name__).exception('Dialogue drop diagnostic failed')
 
     def play_output(self, pcm, **kwargs):
         if self.balance is not None:
@@ -111,7 +205,7 @@ class AudioGate:
             released = False
 
             def on_first_pcm():
-                if not released and self.balance.epoch == epoch and kwargs['volume'] > 0 and any(pcm.samples):
+                if not released and self.balance.epoch == epoch and kwargs['volume'] > 0 and (kwargs.get('stream') is not None or any(pcm.samples)):
                     self.balance.started(epoch, token, request_id=kwargs['request_id'])
                     self.balance.tick(True)
                 if first_pcm is not None:
@@ -163,12 +257,26 @@ def create_dialogue_trace(options, *, asr_diagnostics=False):
         return None
 
 
+def create_audio_timing_log():
+    if os.environ.get('NARRATORVERSE_AUDIO_TIMINGS') != '1':
+        return None
+    data = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
+    path = data / 'narratorverse/diagnostics/robocop-audio.jsonl'
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return RotatingFileHandler(path, maxBytes=2_000_000, backupCount=2, encoding='utf-8')
+    except OSError:
+        logging.warning('Nie można otworzyć dziennika czasów audio %s', path)
+        return None
+
+
 class Backend(QObject):
     request = Signal(object)
     completed = Signal(object)
     def __init__(self, app, writer):
         super().__init__()
         self.app, self.writer = app, writer
+        self.audio_timing_log = create_audio_timing_log()
         self.experiments = ExperimentOptions.from_environment()
         asr_diagnostics=os.environ.get('NARRATORVERSE_ASR_DIAGNOSTICS')=='1'
         self.trace = create_dialogue_trace(self.experiments,asr_diagnostics=asr_diagnostics)
@@ -185,7 +293,9 @@ class Backend(QObject):
         self.capture = CaptureGate(PortalScreenCaptureProvider(QtPortalScreenCastBackend()))
         self.ocr = TesseractOcrProvider()
         self.rapid = RapidOcrProvider()
-        self.argos = ArgosCTranslate2TranslationProvider()
+        self.argos = ArgosCTranslate2TranslationProvider(
+            spanish_component_path=config.NARRATOR_COMPONENTS_DIR / ARGOS_SPANISH_COMPONENT_ID,
+        )
         self.translator = self.argos
         if self.experiments.translation == 'quickmt':
             from .quickmt import QuickMTTranslationProvider
@@ -195,14 +305,27 @@ class Backend(QObject):
         root = Path(__file__).resolve().parents[2]
         self.chatterbox = ChatterboxTtsProvider(root / 'experiments/chatterbox-v3-vulkan',
             custom_dir=config.DATA_DIR / 'chatterbox-voices')
+        mode = self.profiles.data.get('chatterbox_performance', 'quality')
+        if mode in CHATTERBOX_PERFORMANCE_MODES:
+            self.chatterbox.set_performance_mode(mode)
+        device = self.profiles.data.get('chatterbox_device', 'gpu')
+        if device in CHATTERBOX_DEVICE_MODES:
+            self.chatterbox.set_device_mode(device)
         self.supertonic = SupertonicTtsProvider(config.NARRATOR_COMPONENTS_DIR / SUPERTONIC_COMPONENT,
             config.DATA_DIR / 'supertonic3' / STYLE_FILENAME, runtime=root / '.runtime/supertonic3')
-        self.ocr_tts = OcrTtsProvider(self.tts, self.chatterbox, self.supertonic)
+        self.supertonic_clone = SupertonicClone(config.NARRATOR_COMPONENTS_DIR / MATCH_COMPONENT_ID, self.supertonic)
+        self.voice_clone = None
+        self.pocket = PocketTtsProvider()
+        self.ocr_tts = OcrTtsProvider(self.tts, self.chatterbox, self.supertonic, self.pocket)
         self.balance = AudioBalance(config.STATE_DIR)
         self.audio = AudioGate(QtNarratorAudioOutput(
             diagnostic=self.record_ocr_event,
             diagnostic_context=lambda: dict(self.pipeline.diagnostic_context(),
-                origin='dialogue' if self.capture.reading else 'auxiliary')), self.capture, self.balance)
+                origin='dialogue' if self.capture.reading else 'auxiliary')), self.capture, self.balance,
+            dropped=lambda request_id: self.record_ocr_event(
+                'audio_dropped', phrase_id=request_id, reason='capture_paused', origin='dialogue',
+                **self.pipeline.diagnostic_context()))
+
         if self.trace and os.environ.get('NARRATORVERSE_OCR_WAV') == '1':
             self.audio.record_pcm = lambda pcm, request: self.trace.emit(
                 'ocr_wav', pcm=pcm.samples, channels=pcm.channels, sample_rate=pcm.sample_rate,
@@ -223,8 +346,9 @@ class Backend(QObject):
             diagnostic=self.record_ocr_event,
             bypass_translation_cache=self.experiments.bypass_translation_cache)
         self.manager = ComponentManager(definitions=(*DEFAULT_NARRATOR_COMPONENTS,
-            supertonic_component(), *asr_component_definitions()), progress=lambda size,total:
-            self.emit('download', {'bytes': size, 'total': total, 'component': self.component_job}))
+            supertonic_component(), match_component(), *asr_component_definitions()), progress=lambda size,total:
+            self.emit('download', {'bytes': size, 'total': total, 'component': self.component_job,
+                                   'status': self.manager.download_status}))
         self.component_job = ''
         self.component_action = ''
         self.component_list = []
@@ -242,9 +366,25 @@ class Backend(QObject):
         self.refresh_components(check_chatterbox=True)
 
     def record_ocr_event(self, event, **data):
+        timing_log = getattr(self, 'audio_timing_log', None)
+        if timing_log is not None and event in ('accepted_to_first_pcm', 'tts_pcm', 'sink_terminal', 'audio_dropped', 'dialogue_dropped'):
+            fields = ('session_id', 'generation', 'phrase_id', 'request_id', 'provider_id',
+                      'accepted_to_first_pcm_ms', 'synthesis_total_ms', 'pcm_duration_ms',
+                      'gap_count', 'gap_ms', 'cause', 'result', 'worker_reused')
+            row = {key: data[key] for key in fields if key in data}
+            row.update(event=event, monotonic_ns=time.monotonic_ns())
+            timing_log.handle(logging.LogRecord('ocr.audio', logging.INFO, '', 0, json.dumps(row), (), None))
         if event in ('dialogue_dropped', 'audio_dropped') and self.ocr_tts.provider_id == SUPERTONIC_ID:
             logging.info('Supertonic 3 event=%s session=%s phrase_id=%s reason=%s',
                          event, data.get('session_id'), data.get('phrase_id'), data.get('reason'))
+        if self.ocr_tts.provider_id == CHATTERBOX_ID and performance_diagnostics_enabled():
+            measured = ocr_performance_event(event, data)
+            if measured is not None:
+                kind, fields = measured
+                if _identifier(data.get('generation')) is not None:
+                    fields['generation'] = data['generation']
+                performance_event(kind, mode=self.chatterbox.performance_mode,
+                                  device=getattr(self.chatterbox, 'device_mode', 'gpu'), **fields)
         if self.trace:
             self.trace.emit(event, **data)
 
@@ -277,6 +417,20 @@ class Backend(QObject):
                 else:
                     self.writer.send({'id': result['id'], 'error': 'Operacja anulowana'})
             return
+        if after == 'voice_clone':
+            job = self.voice_clone
+            if job is not None and job.id == generation:
+                job.error = result.get('error', '')
+                job.voice_id = result.get('result')
+                job.state = 'error' if job.error else 'done' if job.voice_id else 'cancelled'
+                self.voice_job = False
+                if job.state == 'done':
+                    self.emit('profiles', self.view())
+                self.emit('session', self.session())
+            return
+        if after == 'voice_export':
+            self.voice_job = False
+            self.emit('session', self.session())
         if after == 'components':
             component = self.component_job
             self.component_job = ''
@@ -321,20 +475,26 @@ class Backend(QObject):
         elif 'error' in result: self.emit('error', {'message': result['error']})
 
     def view(self):
-        def installed(voice):
-            if not self.tts.voice_available(voice.voice_id): return False
+        def piper_entry(voice):
+            row = {**asdict(voice), 'installed': False}
+            if voice.custom:
+                row.pop('language')
             try:
                 model, configuration = self.tts._voice_paths(voice)
-                validate_piper_voice_config(configuration)
-                if not model.stat().st_size: return False
-                if not voice.custom:
-                    component = next((c for c in self.component_list if c['component_id'] == voice.component_id), None)
-                    return bool(component and component.get('installed'))
-                return True
-            except (OSError, ValueError): return False
+                language, gender = piper_voice_metadata(configuration)
+                if language:
+                    row['language'] = language
+                if gender:
+                    row['gender'] = gender
+                if self.tts.voice_available(voice.voice_id) and model.stat().st_size:
+                    row['installed'] = voice.custom or any(c['component_id'] == voice.component_id and c.get('installed')
+                                                            for c in self.component_list)
+            except (OSError, ValueError):
+                pass
+            return row
         supertonic = next((component for component in self.component_list
                            if component['component_id'] == SUPERTONIC_COMPONENT), None)
-        voices = [asdict(v) | {'installed': installed(v)} for v in self.tts.voices]
+        voices = [piper_entry(voice) for voice in self.tts.voices]
         chatterbox_component, chatterbox_issue = self.chatterbox.component_issue
         engines = [
             {'id': '', 'name': 'Piper (CPU)', 'description': 'Niskie wymagania. Szybki odczyt',
@@ -343,33 +503,55 @@ class Backend(QObject):
             {'id': SUPERTONIC_ID, 'name': 'Supertonic 3 (CPU)',
              'description': 'Nieco wyższe wymagania. Bardziej naturalna barwa', 'voices': self.supertonic.voice_choices,
              'voice_key': 'supertonic_voice_id', 'default_voice': SUPERTONIC_VOICE,
+             'clone_available': bool(getattr(self, 'supertonic_clone', None) and self.supertonic_clone.available),
+             'clone_component': MATCH_COMPONENT_ID,
              'ready': bool(supertonic and supertonic['installed']), 'component': SUPERTONIC_COMPONENT},
-            {'id': CHATTERBOX_ID, 'name': 'Chatterbox (Vulkan GPU)',
-             'description': 'Wysokie wymagania. Korzysta z karty graficznej także podczas gry',
-             'voices': self.chatterbox.voice_choices,
+            {'id': 'pocket', 'name': 'Pocket TTS (CPU)', 'description': 'Eksperymentalny polski model 6L INT8.',
+             'voices': [{'voice_id': voice['id'], 'name': voice['name'], 'language': 'pl',
+                         'custom': voice['id'] != self.pocket.default_voice_id, 'installed': True}
+                        for voice in self.pocket.voices()],
+             'voice_key': 'pocket_voice_id', 'default_voice': self.pocket.default_voice_id,
+             'ready': self.pocket.installed(), 'component': POCKET_COMPONENT_ID,
+             'message': 'Włącz Pocket TTS w zakładce Modele.'},
+            {'id': CHATTERBOX_ID, 'name': 'Chatterbox',
+             'description': 'Klonowanie głosu z nagrania. Synteza korzysta z GPU.',
+             'voices': [{**voice, 'language': 'pl'} for voice in self.chatterbox.voice_choices],
              'voice_key': 'chatterbox_voice_id', 'default_voice': 'builtin', 'ready': not chatterbox_issue,
+             'device_mode': getattr(self.chatterbox, 'device_mode', 'gpu'),
+             'performance_mode': getattr(self.chatterbox, 'performance_mode', 'quality'),
              'component': chatterbox_component, 'message': chatterbox_issue},
         ]
-        return {**self.profiles.data, 'voices': voices, 'engines': engines, 'asr_options': self.profiles.asr_options(),
-                'asr_components': [] if legacy_asr_requested() else [ASR_RUNTIME_ID, ASR_MODEL_ID],
+        asr_options = self.profiles.asr_options()
+        return {**self.profiles.data, 'voices': voices, 'engines': engines, 'asr_options': asr_options,
+                'asr_components': [] if legacy_asr_requested() else
+                    [ASR_RUNTIME_ID, ASR_ENGINE_MODELS[asr_options['asr_engine']]],
                 'paths': {'config': str(config.CONFIG_DIR), 'data': str(config.DATA_DIR), 'cache': str(config.CACHE_DIR), 'state': str(config.STATE_DIR)}}
 
     def refresh_components(self, *, check_chatterbox=False):
         if self.components_refreshing or self.component_job: return
         self.components_refreshing = True
         def refresh():
+            asr_ready, asr_problem = asr_runtime_status()
             native = native_runtimes()
             tesseract = tesseract_runtime(self.ocr.executable)
             runtime = {'capture.portal-pipewire': self.capture.capabilities().available,
                        'audio.qt-pcm': self.audio.available,
                        'ocr.english-local': tesseract and self.ocr.language_available('en'),
                        'ocr.polish-local': tesseract and self.ocr.language_available('pl'),
+                       'ocr.spanish-local': tesseract and self.ocr.language_available('es'),
                        'ocr.rapidocr-local': native['rapidocr'] and self.rapid.available,
                        'translation.opus-en-pl': native['translation'] and self.argos.available,
+                       ARGOS_SPANISH_COMPONENT_ID: native['translation'] and self.argos.spanish_model_available,
                        'tts.voidek': native['piper'] and self.tts.voice_available('voidek-pl-e991'),
                        SUPERTONIC_COMPONENT: self.supertonic.runtime_available(),
-                       ASR_RUNTIME_ID: asr_runtime_available(), ASR_MODEL_ID: True}
-            return [self.manager.verified_status(c.component_id, runtime.get(c.component_id, False)) for c in self.manager.list_components()]
+                       MATCH_COMPONENT_ID: match_runtime_present(self.manager.root / MATCH_COMPONENT_ID),
+                       ASR_RUNTIME_ID: asr_ready, ASR_MODEL_ID: True, ASR_PARAKEET_ID: True,
+                       ASR_VOICE_MODEL_ID: True}
+            problems = {ASR_RUNTIME_ID: asr_problem}
+            return describe_asr_rows([self.manager.verified_status(c.component_id, runtime.get(c.component_id, False),
+                                                                   runtime_problem=problems.get(c.component_id, ''))
+                                      for c in self.manager.list_components()], asr_ready) + [
+                pocket_component_status(self.pocket, self.manager.failures.get(POCKET_COMPONENT_ID, ''))]
         self.async_job(None, refresh, 'component_status')
         if check_chatterbox and not self.chatterbox_refreshing:
             self.chatterbox_refreshing = True
@@ -390,6 +572,7 @@ class Backend(QObject):
         self.pipeline.stop()
         self.chatterbox.cancel()
         self.supertonic.cancel()
+        self.pocket.cancel()
         self.capture.stop()
         self.audio.stop()
         self.region_confirmed = False
@@ -404,6 +587,48 @@ class Backend(QObject):
             if provider is not None:
                 provider.cancel()
             self.audio.stop()
+
+    def start_voice_clone(self, params):
+        if (self.pipeline.active or self.quick.busy or self.asr_panel.busy or self.component_job
+                or self.components_refreshing or self.voice_job):
+            raise RuntimeError('Zakończ czytanie lub operację komponentu, aby utworzyć głos.')
+        if params.get('rights_confirmed') is not True:
+            raise ValueError('Potwierdź, że masz prawo wykorzystać nagranie do utworzenia głosu.')
+        name = validate_voice_name(params.get('name'))
+        transcript = params.get('transcript', '')
+        if not isinstance(transcript, str) or len(transcript) > 1000:
+            raise ValueError('Tekst nagrania może mieć najwyżej 1000 znaków.')
+        transcript = ' '.join(transcript.split()) or None
+        base = params.get('base', 'auto')
+        if base not in VOICE_BASES:
+            raise ValueError('Wybierz prawidłowy głos bazowy.')
+        if not self.supertonic_clone.available:
+            raise RuntimeError('Zainstaluj model Supertonic 3 i komponent Dopasowanie barwy głosu.')
+        self.voice_clone = job = VoiceCloneJob(name=name)
+        self.voice_job = True
+
+        def work():
+            source = filechooser.choose_reference_wav(job.cancelled)
+            if source is not None:
+                return self.supertonic_clone.prepare_style(source, name, transcript, job, base)
+
+        self.async_job(None, work, 'voice_clone', job.id)
+        self.emit('session', self.session())
+        return job.id
+
+    def export_voice_clone(self, request_id, job_id):
+        if self.voice_job or self.component_job:
+            raise RuntimeError('Poczekaj na zakończenie trwającej operacji.')
+        job = self.voice_clone
+        if job is None or job.id != job_id or job.state != 'done' or not job.voice_id:
+            raise ValueError('Brak ukończonego dopasowania barwy.')
+        style = self.supertonic._style_path(job.voice_id)
+        if style is None:
+            raise ValueError('Ten profil głosu został usunięty.')
+        self.voice_cancelled.clear()
+        self.voice_job = True
+        self.async_job(request_id, lambda: filechooser.export_supertonic_style(style, job.name, self.voice_cancelled),
+                       'voice_export')
 
     def preview_voice(self, request_id, params):
         if self.pipeline.active or self.quick.busy or self.asr_panel.busy or self.component_job or self.voice_job:
@@ -446,7 +671,7 @@ class Backend(QObject):
             method, p = request['method'], request.get('params', {})
             if (getattr(self, 'asr_panel', None) is not None and self.asr_panel.busy
                     and method in ('start','change_source','read','stop','pause','preview','quick_read','quick_settings',
-                                   'voice_preview','voice_import','voice_remove','component',
+                                   'voice_preview','voice_import','voice_remove','voice_clone_start','component',
                                    'profile_create','profile_select','profile_delete','profile_rename',
                                    'settings','reset','ocr_options','region')):
                 raise RuntimeError('Najpierw zatrzymaj eksperymentalny ASR')
@@ -500,7 +725,7 @@ class Backend(QObject):
                 mode = p.get('ocr_mode', self.profiles.selected()['ocr'].get('mode', 'automatic'))
                 if mode not in ('automatic', 'classic'): raise ValueError('Unknown OCR mode')
                 values = p['values']
-                if values.get('tts_provider_id', '') not in ('', PiperPolishTtsProvider.provider_id, CHATTERBOX_ID, SUPERTONIC_ID):
+                if values.get('tts_provider_id', '') not in ('', PiperPolishTtsProvider.provider_id, CHATTERBOX_ID, SUPERTONIC_ID, 'pocket'):
                     raise ValueError('Nieznany silnik mowy')
                 self.profiles.update(values, ocr_mode=mode)
                 if getattr(self, 'ocr_tts', None) is not None:
@@ -535,7 +760,7 @@ class Backend(QObject):
                 if not self.region_confirmed: raise RuntimeError('Najpierw potwierdź obszar napisów w podglądzie')
                 audio_settings = self.profiles.settings()
                 self.balance.configure(audio_settings)
-                self.audio.normalize = audio_settings.normalize_narrator and audio_settings.tts_provider_id not in (CHATTERBOX_ID, SUPERTONIC_ID)
+                self.audio.normalize = audio_settings.normalize_narrator and audio_settings.tts_provider_id not in (CHATTERBOX_ID, SUPERTONIC_ID, 'pocket')
                 self.capture.reading = True
             elif method == 'pause':
                 self.voice_generation += 1
@@ -579,6 +804,16 @@ class Backend(QObject):
                 self.manager.cancelled.clear()
                 self.emit('session', self.session())
                 def work():
+                    if component == POCKET_COMPONENT_ID:
+                        if action in ('install', 'repair'):
+                            self.pocket.enable()
+                        elif action == 'remove':
+                            self.pocket.disable()
+                        elif action == 'verify':
+                            return (self.pocket.installed(), 'Sprawdź pliki polskiego modelu i środowiska Pocket TTS.')
+                        else:
+                            raise ValueError('Nieznana operacja komponentu')
+                        return True
                     if action in ('install','repair'):
                         bundled = config.BUNDLED_NARRATOR_COMPONENTS_DIR
                         definition = self.manager._definition(component)
@@ -596,21 +831,57 @@ class Backend(QObject):
             elif method == 'voice_import':
                 if self.pipeline.active or self.component_job or self.quick.busy or self.voice_job: raise RuntimeError('Zatrzymaj lektora, Szybki odczyt i operacje komponentów')
                 engine = p.get('engine', '')
-                provider = self.ocr_tts.provider_for(engine)
-                if engine == SUPERTONIC_ID:
-                    importer = filechooser.import_supertonic_from_chooser
-                elif engine == CHATTERBOX_ID:
+                importer_options = {}
+                if engine == CHATTERBOX_ID:
+                    if p.get('rights_confirmed') is not True:
+                        raise ValueError('Potwierdź, że masz prawo wykorzystać nagranie do utworzenia głosu.')
+                    importer_options['name'] = validate_voice_name(p.get('name'))
                     importer = filechooser.import_chatterbox_from_chooser
+                elif engine == 'pocket':
+                    if p.get('rights_confirmed') is not True:
+                        raise ValueError('Potwierdź, że masz prawo wykorzystać nagranie do utworzenia głosu.')
+                    importer_options['name'] = validate_voice_name(p.get('name'))
+                    importer = filechooser.import_pocket_from_chooser
+                elif engine == SUPERTONIC_ID:
+                    importer = filechooser.import_supertonic_from_chooser
                 else:
                     importer = filechooser.import_from_chooser
+                provider = self.ocr_tts.provider_for(engine)
                 self.voice_job = True
                 self.voice_cancelled.clear()
-                self.async_job(request_id, lambda: importer(provider, self.voice_cancelled), 'voices')
+                self.async_job(request_id, lambda: importer(provider, self.voice_cancelled, **importer_options), 'voices')
                 return
             elif method == 'voice_remove':
                 if self.pipeline.active or self.component_job or self.quick.busy or self.voice_job: raise RuntimeError('Zatrzymaj lektora, Szybki odczyt i operacje komponentów')
+                provider = self.ocr_tts.provider_for(p.get('engine', ''))
                 self.voice_job = True
-                self.async_job(request_id, lambda: self.tts.remove_custom_voice(p['id']), 'voices'); return
+                self.async_job(request_id, lambda: provider.remove_custom_voice(p['id']), 'voices'); return
+            elif method == 'voice_clone_start':
+                result = self.start_voice_clone(p)
+            elif method == 'voice_clone_cancel':
+                job = self.voice_clone
+                result = job is not None and job.id == p.get('id') and job.request_cancel()
+            elif method == 'voice_clone_export':
+                self.export_voice_clone(request_id, p.get('id')); return
+            elif method in ('chatterbox_performance', 'chatterbox_device'):
+                if self.pipeline.active or self.quick.busy or self.asr_panel.busy or self.component_job or self.voice_job:
+                    raise RuntimeError('Zatrzymaj bieżące czytanie przed zmianą trybu Chatterboxa.')
+                mode = p.get('mode')
+                if method == 'chatterbox_device':
+                    choices, current = CHATTERBOX_DEVICE_MODES, self.chatterbox.device_mode
+                    apply_mode = self.chatterbox.set_device_mode
+                else:
+                    choices, current = CHATTERBOX_PERFORMANCE_MODES, self.chatterbox.performance_mode
+                    apply_mode = self.chatterbox.set_performance_mode
+                if mode not in choices:
+                    raise ValueError('Nieznany tryb Chatterboxa.')
+                if mode != current:
+                    self.profiles.commit({**self.profiles.data, method: mode})
+                    self.voice_job = True
+                    self.async_job(request_id, lambda: apply_mode(mode), 'voices')
+                    self.emit('session', self.session())
+                    return
+                self.emit('profiles', self.view())
             elif method == 'voice_preview':
                 self.preview_voice(request_id, p); return
             elif method == 'voice_preview_stop': self.cancel_voice_preview()
@@ -635,7 +906,8 @@ class Backend(QObject):
         elif self.capture.reading: ui_state = 'reading'
         elif not self.region_confirmed: ui_state = 'selecting_region'
         else: ui_state = 'paused'
-        return {'snapshot': snap, 'ui_state': ui_state, 'region_confirmed': self.region_confirmed, 'reading': self.capture.reading and not failed, 'active': self.pipeline.active, 'has_frame': self.capture.frame is not None and not failed, 'source': self.profiles.settings().capture_source, 'frames': self.capture.frames_received, 'variant': self.capture.negotiated_variant, 'restarts': self.capture.restarts, 'component_job': self.component_job, 'component_action': getattr(self, 'component_action', ''), 'components_refreshing': self.components_refreshing, 'voice_job': self.voice_job, 'voice_preview_job': self.voice_job_generation is not None}
+        job = getattr(self, 'voice_clone', None)
+        return {'snapshot': snap, 'ui_state': ui_state, 'region_confirmed': self.region_confirmed, 'reading': self.capture.reading and not failed, 'active': self.pipeline.active, 'has_frame': self.capture.frame is not None and not failed, 'source': self.profiles.settings().capture_source, 'frames': self.capture.frames_received, 'variant': self.capture.negotiated_variant, 'restarts': self.capture.restarts, 'component_job': self.component_job, 'component_action': getattr(self, 'component_action', ''), 'components_refreshing': self.components_refreshing, 'voice_job': self.voice_job, 'voice_preview_job': self.voice_job_generation is not None, 'voice_clone': job.view() if job else None}
 
     def tick(self):
         if (self.pipeline.snapshot.capture_state in ('source_lost', 'error', 'permission_denied', 'cancelled', 'restore_failed', 'unavailable')
@@ -661,16 +933,19 @@ class Backend(QObject):
         self.timer.stop()
         self.manager.cancelled.set()
         self.voice_cancelled.set()
+        if getattr(self, 'voice_clone', None) is not None:
+            self.voice_clone.cancelled.set()
         self.stop()
         self.balance.close()
         self.asr_panel.shutdown()
         self.quick.shutdown()
         self.pipeline.shutdown()
-        for provider in (self.ocr, self.rapid, self.translator, self.tts, self.chatterbox, self.supertonic): provider.close()
+        for provider in (self.ocr, self.rapid, self.translator, self.tts, self.chatterbox, self.supertonic, self.pocket): provider.close()
         if self.argos is not self.translator: self.argos.close()
         self.capture.close()
         self.pool.shutdown(wait=False, cancel_futures=True)
         if self.trace: self.trace.close()
+        if getattr(self, 'audio_timing_log', None): self.audio_timing_log.close()
         self.app.quit()
 
 def main():

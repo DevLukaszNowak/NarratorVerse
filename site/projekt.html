@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O projekcie — NarratorVerse</title>
+<meta name="description" content="NarratorVerse rozwija Łukasz Nowak. Kod aplikacji jest dostępny na licencji MIT.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#tresc">Przejdź do treści</a>
+
+<header class="site-header">
+  <div class="container site-header-inner">
+    <a class="brand" href="./">
+      <img src="assets/logo-64.png" width="32" height="32" alt="">
+      <span>NarratorVerse</span>
+    </a>
+    <nav class="site-nav" aria-label="Główna nawigacja">
+      <ul>
+        <li><a href="./">Start</a></li>
+        <li><a href="pobieranie.html">Pobieranie</a></li>
+        <li><a href="instrukcja.html">Instrukcja</a></li>
+        <li><a href="porownanie.html">Porównanie silników</a></li>
+        <li><a href="projekt.html" aria-current="page">Projekt</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+
+<main id="tresc">
+  <div class="page-intro">
+    <div class="container">
+      <h1>O projekcie</h1>
+      <p>NarratorVerse rozwija Łukasz Nowak. Kod aplikacji jest dostępny na licencji MIT.</p>
+    </div>
+  </div>
+  <div class="container page-layout">
+    <nav class="page-toc" aria-labelledby="spis-tresci">
+      <h2 id="spis-tresci">Na tej stronie</h2>
+      <ul>
+        <li><a href="#plan">Plan rozwoju</a></li>
+        <li><a href="#technologie">Technologie</a></li>
+        <li><a href="#licencja">Autor i licencja</a></li>
+        <li><a href="#wsparcie">Wsparcie projektu</a></li>
+      </ul>
+    </nav>
+    <article class="page-content">
+      <h2 id="plan">Plan rozwoju</h2>
+      <dl>
+        <dt>0.3.0-beta</dt>
+        <dd>Odczyt napisów, szybki odczyt, rozpoznawanie angielskiej mowy w wersji alfa i trzy silniki głosu. <a href="https://github.com/DevLukaszNowak/NarratorVerse/releases/tag/v0.3.0">Zmiany w wydaniu 0.3.0</a>.</dd>
+        <dt>0.4.0 w przygotowaniu</dt>
+        <dd>Nowy układ i skalowanie interfejsu. OCR i ASR tłumaczą z hiszpańskiego na polski, a Parakeet v3 jest drugim modelem do rozpoznawania mowy, a lektor dwugłosowy pozostaje eksperymentalny. Import głosu Chatterbox z WAV przeniesiono do biblioteki głosów.</dd>
+        <dt>Kolejne próby w grach</dt>
+        <dd>Mniej powtórek OCR i przerw między kwestiami ASR. Osobnym zadaniem jest porównanie trybów Chatterboxa podczas gry. Wyniki tych prób mają pomóc ustalić dalsze zmiany.</dd>
+      </dl>
+
+      <h2 id="technologie">Technologie</h2>
+      <ul>
+        <li>Interfejs powstał w Svelte i TypeScript. Tauri 2 uruchamia okno, a osobny proces Python/Qt przetwarza obraz, tekst i dźwięk.</li>
+        <li>Portal systemowy i PipeWire udostępniają obraz. Tesseract lub RapidOCR rozpoznają napisy, a Whisper Small lub Parakeet v3 rozpoznają mowę.</li>
+        <li>Argos Translate tłumaczy na polski. W trybie hiszpańskim przechodzi przez angielski. W projekcie jest też eksperymentalny QuickMT.</li>
+        <li>Polski głos generuje Piper, Supertonic 3 lub Chatterbox Multilingual V3. Wybór silnika i dodatkowych modeli opisuje <a href="instrukcja.html#glosy">instrukcja głosów</a>.</li>
+      </ul>
+
+      <h2 id="licencja">Autor i licencja</h2>
+      <p>NarratorVerse tworzy <a href="https://github.com/DevLukaszNowak">Łukasz Nowak (DevVoidPL)</a>. Kod jest dostępny na <a href="https://github.com/DevLukaszNowak/NarratorVerse/blob/main/LICENSE">licencji MIT</a>. Zależności, głosy i modele mają osobne warunki. Głos Voidek dołączono w niezmienionej postaci za zgodą właściciela. Informacje o pochodzeniu plików są w <a href="https://github.com/DevLukaszNowak/NarratorVerse/tree/main/licenses">katalogu licencji</a>.</p>
+
+      <h2 id="wsparcie">Wsparcie projektu</h2>
+      <p>Projekt możesz wesprzeć przez GitHub Sponsors.</p>
+      <div class="actions">
+        <a class="button button-primary" href="https://github.com/sponsors/DevLukaszNowak">Wesprzyj autora</a>
+        <a class="button" href="https://github.com/DevLukaszNowak/NarratorVerse/issues">Zgłoś błąd lub sugestię</a>
+      </div>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container site-footer-inner">
+    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Modele, głosy i zależności mają własne licencje.</p>
+    <ul>
+      <li><a href="projekt.html">Projekt i licencje</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse">Kod źródłowy</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse/issues">Zgłoś problem</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

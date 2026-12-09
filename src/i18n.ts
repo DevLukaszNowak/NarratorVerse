@@ -2,7 +2,7 @@
 export const labels:Record<string,string> = {
  main:'Lektor',components:'Komponenty',profile:'Profil',session:'Sesja',
  source:'Źródło przechwytywania',window:'Okno',monitor:'Ekran',region:'Obszar napisów',
- engine:'Silnik OCR',language:'Język napisów',english:'Angielski → polski',polish:'Polski (bez tłumaczenia)',
+ engine:'Silnik OCR',language:'Język napisów',english:'Angielski → polski',spanish:'Hiszpański → polski',polish:'Polski (bez tłumaczenia)',
  read:'Rozpocznij czytanie',pause:'Wstrzymaj',stop:'Zatrzymaj',change:'Zmień źródło',
  save:'Zapisz',cancel:'Anuluj',reset:'Przywróć domyślne',new:'Nowy profil',rename:'Zmień nazwę',remove:'Usuń',
  name:'Nazwa profilu',confirm:'Potwierdź',close:'Zamknij',error:'Błąd',saved:'Zapisano',
@@ -24,5 +24,5 @@ export const labels:Record<string,string> = {
  deleteHint:'Modele i środowisko potrzebne do rozpoznawania, tłumaczenia i mowy. Operacje wykonuj po zatrzymaniu sesji.',
  deleteConfirm:'Na pewno usunąć ten element?',not_installed:'Niezainstalowany',installed:'Zainstalowany',
  available:'Dostępny',missing:'Brak plików',unavailable:'Niedostępny',broken:'Uszkodzony',corrupt:'Uszkodzony',
- partial:'Niekompletny',installing:'Instalowanie…',update_available:'Dostępna aktualizacja',unsupported:'Nieobsługiwany',ready:'Dostępny',
+ partial:'Niekompletny',installing:'Instalowanie…',update_available:'Dostępna aktualizacja',unsupported:'Nieobsługiwany',ready:'Dostępny',needs_runtime:'Czeka na środowisko',
 };

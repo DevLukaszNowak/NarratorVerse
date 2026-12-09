@@ -1,9 +1,9 @@
-"""Resident Vulkan Chatterbox Multilingual V3 provider."""
+"""Resident CPU/Vulkan Chatterbox Multilingual V3 provider."""
 import hashlib
+import json
 import logging
 import os
 import re
-import shutil
 import subprocess
 import threading
 import time
@@ -13,19 +13,45 @@ from tempfile import TemporaryDirectory, TemporaryFile
 
 from game_optimization_linux.models.narrator import PcmAudio
 from .audio_tempo import stretch_pcm
-from .chatterbox_components import MODEL_COMPONENT, chatterbox_component_statuses
+from .chatterbox_components import MODEL_COMPONENT, VULKAN_COMPONENT, chatterbox_component_statuses
 
 
 CHATTERBOX_ID = "chatterbox-mtl-v3-vulkan"
 CUSTOM_ID = re.compile(r"chatterbox-[0-9a-f]{24}")
+REFERENCE_VERSION = b'chatterbox-mtl-v3-reference-v3\0'
+MAX_REFERENCE_BYTES = 100 * 1024 * 1024
 REFERENCE_FILES = ("embedding.npy", "prompt_token.npy", "prompt_feat.npy",
                    "speaker_emb.npy", "cond_prompt_speech_tokens.npy")
 RATE = 24000
+PCM_TIMEOUT_S = 5.0
+CHATTERBOX_PERFORMANCE_MODES = ('quality', 'economy', 'economy-fast')
+CHATTERBOX_DEVICE_MODES = ('gpu', 'gpu-paced', 'hybrid', 'cpu')
+_PERFORMANCE_SETTINGS = {
+    'quality': ('10', '25', '10'),
+    'economy': ('1024', '1024', '10'),
+    'economy-fast': ('1024', '1024', '7'),
+}
 logger = logging.getLogger(__name__)
+
+
+def performance_diagnostics_enabled():
+    return os.environ.get('NARRATORVERSE_CHATTERBOX_DIAGNOSTICS') == '1'
+
+
+def performance_event(kind, **fields):
+    logger.info('NV_PERF %s', json.dumps({'kind': kind, 'ts_ns': time.time_ns(),
+                                        'monotonic_ns': time.monotonic_ns(), **fields}, separators=(',', ':')))
 
 
 class ChatterboxComponentMissing(RuntimeError):
     pass
+
+
+def validate_voice_name(name):
+    name = name.strip() if isinstance(name, str) else ''
+    if not 1 <= len(name) <= 100 or not name.isprintable():
+        raise ValueError('Podaj nazwę głosu od 1 do 100 znaków.')
+    return name
 
 
 def _validate_reference(source):
@@ -44,9 +70,10 @@ def _validate_reference(source):
         raise ValueError('Wybierz lokalną próbkę w formacie WAV PCM.') from error
 
 
-def _validate_conditioning(path):
+def _prepare_conditioning(path):
     import numpy as np
 
+    tensors = {}
     try:
         for name in REFERENCE_FILES:
             tensor = path / name
@@ -63,6 +90,13 @@ def _validate_conditioning(path):
                 valid = values.ndim == 1 and values.dtype == np.int32 and (values >= 0).all()
             if not valid or not values.size or not np.isfinite(values).all():
                 raise ValueError(name)
+            tensors[name] = values
+        prompt = tensors['prompt_token.npy']
+        token_limit = len(tensors['prompt_feat.npy']) // 2
+        if not token_limit:
+            raise ValueError('prompt_feat.npy')
+        if len(prompt) > token_limit:
+            np.save(path / 'prompt_token.npy', prompt[:token_limit], allow_pickle=False)
     except (OSError, ValueError, EOFError) as error:
         raise RuntimeError('Chatterbox nie przygotował kompletu parametrów głosu z próbki.') from error
 
@@ -83,7 +117,10 @@ class ChatterboxTtsProvider:
         self.reference = self.root / "reference/02-conditioning"
         self.custom_dir = Path(custom_dir) if custom_dir is not None else None
         self._popen = popen
+        self._performance_mode = 'quality'
+        self._device_mode = 'gpu'
         self._lock = threading.RLock()
+        self._pcm_changed = threading.Condition(self._lock)
         self._start_lock = threading.Lock()
         self._synthesis_lock = threading.Lock()
         self._process = None
@@ -97,6 +134,10 @@ class ChatterboxTtsProvider:
         self._error = None
         self._ready = False
         self._pcm_last_update = None
+        self._expected_pcm_bytes = None
+        self._pcm_count_valid = True
+        self._request_done = False
+        self._stdout_closed = False
         self._components = ()
         self._verified_files = {}
 
@@ -109,6 +150,11 @@ class ChatterboxTtsProvider:
         if not self._components:
             return MODEL_COMPONENT, 'Trwa sprawdzanie modelu i środowiska Chatterbox.'
         for component in self._components:
+            if component.get('component_id') == VULKAN_COMPONENT and self._device_mode in ('cpu', 'hybrid'):
+                if component.get('cpu_message'):
+                    return VULKAN_COMPONENT, component['cpu_message']
+                if self._device_mode == 'cpu' and component.get('cpu_ready'):
+                    continue
             if not component['installed']:
                 return component['component_id'], component['message']
         return MODEL_COMPONENT, ''
@@ -167,35 +213,43 @@ class ChatterboxTtsProvider:
         env['LD_LIBRARY_PATH'] = os.pathsep.join(filter(None, (str(self.root / 'lib'), env.get('LD_LIBRARY_PATH'))))
         return env
 
-    def import_reference(self, source, cancelled=None):
+    def import_reference(self, source, cancelled=None, *, name=None):
         self.require_component('builtin')
         if self.custom_dir is None:
             raise RuntimeError('Brak katalogu na własne głosy Chatterbox.')
         cancelled = cancelled if cancelled is not None else threading.Event()
         source = Path(source)
+        name = validate_voice_name(name if name is not None else source.stem)
         self.custom_dir.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=self.custom_dir) as temporary:
             staging = Path(temporary)
             reference = staging / 'reference.wav'
-            with source.open('rb') as original:
-                data = original.read(100 * 1024 * 1024 + 1)
-            if len(data) > 100 * 1024 * 1024:
-                raise ValueError('Próbka WAV może mieć najwyżej 100 MB.')
-            if cancelled.is_set():
-                return None
-            reference.write_bytes(data)
+            digest = hashlib.sha256(REFERENCE_VERSION)
+            size = 0
+            with source.open('rb') as original, reference.open('wb') as copy:
+                while block := original.read(64 * 1024):
+                    if cancelled.is_set():
+                        return None
+                    size += len(block)
+                    if size > MAX_REFERENCE_BYTES:
+                        raise ValueError('Próbka WAV może mieć najwyżej 100 MB.')
+                    digest.update(block)
+                    copy.write(block)
             _validate_reference(reference)
-            voice_id = 'chatterbox-' + hashlib.sha256(data).hexdigest()[:24]
+            voice_id = 'chatterbox-' + digest.hexdigest()[:24]
             destination = self.custom_dir / voice_id
-            if self._has_tensors(destination):
-                return voice_id
             conditioning = staging / voice_id
             with self._synthesis_lock, TemporaryFile() as log:
                 if cancelled.is_set():
                     return None
+                if self._has_tensors(destination):
+                    staged_name = staging / 'name'
+                    staged_name.write_text(name, encoding='utf-8')
+                    staged_name.replace(destination / 'name')
+                    return voice_id
                 process = self._popen([str(self.binary), '--model', str(self.model), '--s3gen-gguf', str(self.s3gen),
                                        '--reference-audio', str(reference), '--save-voice', str(conditioning),
-                                       '--language', 'pl', '--threads', '2', '--n-gpu-layers', '99'],
+                                       '--language', 'pl', '--threads', '2', '--n-gpu-layers', '0'],
                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
                                       env=self._environment())
                 deadline = time.monotonic() + 600
@@ -206,39 +260,81 @@ class ChatterboxTtsProvider:
                         if time.monotonic() >= deadline:
                             raise RuntimeError('Przygotowanie głosu Chatterbox przekroczyło 10 minut.')
                     if process.returncode:
-                        log.seek(max(0, log.tell() - 2048))
+                        log.seek(max(0, log.seek(0, os.SEEK_END) - 2048))
                         logger.error('Chatterbox voice import failed: %s', log.read().decode('utf-8', 'replace'))
                         raise RuntimeError('Chatterbox nie mógł przygotować głosu z tego pliku WAV.')
-                    _validate_conditioning(conditioning)
+                    _prepare_conditioning(conditioning)
                 finally:
                     self._terminate(process)
                 if cancelled.is_set():
                     return None
-                (conditioning / 'name').write_text(source.stem, encoding='utf-8')
-                if not destination.exists():
-                    conditioning.rename(destination)
+                (conditioning / 'name').write_text(name, encoding='utf-8')
+                if destination.exists():
+                    destination.rename(staging / 'incomplete-profile')
+                conditioning.rename(destination)
             return voice_id
 
     def remove_custom_voice(self, voice_id):
         if self.custom_dir is None or not CUSTOM_ID.fullmatch(voice_id):
             raise ValueError('Można usunąć tylko zaimportowany głos Chatterbox.')
-        self.cancel()
-        shutil.rmtree(self.custom_dir / voice_id)
+        with self._synthesis_lock, TemporaryDirectory(dir=self.custom_dir) as temporary:
+            (self.custom_dir / voice_id).rename(Path(temporary) / voice_id)
+            if self._process_voice == voice_id:
+                self.cancel()
+
+    @property
+    def performance_mode(self):
+        with self._lock:
+            return self._performance_mode
+
+    def set_performance_mode(self, mode):
+        if mode not in CHATTERBOX_PERFORMANCE_MODES:
+            raise ValueError('Nieznany tryb wydajności Chatterbox.')
+        with self._lock:
+            if mode == self._performance_mode:
+                return
+            self._performance_mode = mode
+            process = self._invalidate()
+        self._terminate(process)
+
+    @property
+    def device_mode(self):
+        with self._lock:
+            return self._device_mode
+
+    def set_device_mode(self, mode):
+        if mode not in CHATTERBOX_DEVICE_MODES:
+            raise ValueError('Nieznane urządzenie Chatterboxa.')
+        with self._lock:
+            if mode == self._device_mode:
+                return
+            self._device_mode = mode
+            process = self._invalidate()
+        self._terminate(process)
 
     def request_epoch(self):
         with self._lock:
             return self._epoch
 
-    def cancel(self):
+    def _invalidate(self):
         with self._lock:
             self._epoch += 1
-            process = self._process
-            self._process = None
+            process, self._process = self._process, None
             self._ready_event.set()
             self._request_event.set()
-        self._terminate(process)
+            self._pcm_changed.notify_all()
+        return process
+
+    def cancel(self):
+        self._terminate(self._invalidate())
 
     close = cancel
+
+    def _discard(self, process):
+        with self._lock:
+            if self._process is process:
+                self._process = None
+        self._terminate(process)
 
     @staticmethod
     def _terminate(process):
@@ -261,11 +357,28 @@ class ChatterboxTtsProvider:
                     if len(self._tail) > 40:
                         self._tail.pop(0)
                     if text.startswith("NV_EVENT ready "):
-                        self._ready = re.search(r"\bbackend=Vulkan\d+\b", text) is not None
+                        fields = dict(re.findall(r'(\w+)=(\S+)', text))
+                        device = self._device_mode
+                        t3 = 'CPU' if device == 'cpu' else r'Vulkan\d+'
+                        s3gen = 'CPU' if device in ('cpu', 'hybrid') else r'Vulkan\d+'
+                        self._ready = bool(re.fullmatch(t3, fields.get('backend', '')))
+                        if device != 'gpu' or 's3gen_backend' in fields:
+                            self._ready &= bool(re.fullmatch(s3gen, fields.get('s3gen_backend', '')))
+                        if device in ('gpu-paced', 'hybrid'):
+                            self._ready &= fields.get('gpu_duty') == '50'
                         if not self._ready:
-                            self._error = 'Chatterbox nie uruchomił syntezy przez backend Vulkan.'
+                            self._error = ('Chatterbox nie uruchomił syntezy przez backend Vulkan.'
+                                           if device == 'gpu' else
+                                           'Chatterbox nie uruchomił wybranego podziału pracy CPU i GPU.')
                         self._ready_event.set()
+                    elif text.startswith("NV_EVENT chunk "):
+                        samples = re.search(r"\bsamples=(\d+)(?!\S)", text)
+                        if samples is None:
+                            self._pcm_count_valid = False
+                        else:
+                            self._expected_pcm_bytes = (self._expected_pcm_bytes or 0) + int(samples[1]) * 2
                     elif text.startswith("NV_EVENT request_done "):
+                        self._request_done = True
                         self._request_event.set()
                     elif "truncated=1" in text:
                         self._error = "Chatterbox osiągnął limit tokenów bez zakończenia wypowiedzi"
@@ -281,11 +394,35 @@ class ChatterboxTtsProvider:
     def _stdout_reader(self, process):
         while True:
             block = os.read(process.stdout.fileno(), 128 * 1024)
-            with self._lock:
-                if not block or self._process is not process:
+            with self._pcm_changed:
+                if self._process is not process:
+                    return
+                if not block:
+                    self._stdout_closed = True
+                    self._pcm_changed.notify_all()
                     return
                 self._pcm.extend(block)
                 self._pcm_last_update = time.monotonic()
+                self._pcm_changed.notify_all()
+
+    def _wait_for_pcm(self, epoch):
+        with self._pcm_changed:
+            expected = self._expected_pcm_bytes if self._pcm_count_valid else None
+            if expected is not None:
+                self._pcm_changed.wait_for(
+                    lambda: (epoch != self._epoch or self._stdout_closed or len(self._pcm) >= expected),
+                    timeout=PCM_TIMEOUT_S,
+                )
+                return expected
+        end = time.monotonic() + 0.2
+        while time.monotonic() < end:
+            with self._lock:
+                last_update = self._pcm_last_update
+            remaining = end - time.monotonic()
+            if last_update is not None and time.monotonic() - last_update >= 0.05:
+                break
+            time.sleep(max(0, min(0.01, remaining)))
+        return None
 
     def _start(self, expected_epoch, voice_id):
         with self._start_lock:
@@ -301,6 +438,13 @@ class ChatterboxTtsProvider:
             with self._lock:
                 if expected_epoch != self._epoch:
                     raise RuntimeError("Chatterbox: uruchamianie anulowane")
+                first_chunk, chunk, cfm_steps = _PERFORMANCE_SETTINGS[self._performance_mode]
+                device = self._device_mode
+                device_flags = []
+                if device != 'gpu':
+                    device_flags.extend(('--s3gen-n-gpu-layers', '99' if device == 'gpu-paced' else '0'))
+                if device in ('gpu-paced', 'hybrid'):
+                    device_flags.extend(('--gpu-duty-percent', '50'))
                 process = self._popen(
                     [
                         str(self.binary),
@@ -314,12 +458,13 @@ class ChatterboxTtsProvider:
                         "--threads", "2",
                         "--context", "1024",
                         "--n-predict", "512",
-                        "--n-gpu-layers", "99",
+                        "--n-gpu-layers", "0" if device == "cpu" else "99",
+                        *device_flags,
                         "--seed", "101",
-                        "--stream-first-chunk-tokens", "10",
-                        "--stream-chunk-tokens", "25",
-                        "--stream-cfm-steps", "10",
-                        "--cfm-steps", "10",
+                        "--stream-first-chunk-tokens", first_chunk,
+                        "--stream-chunk-tokens", chunk,
+                        "--stream-cfm-steps", cfm_steps,
+                        "--cfm-steps", cfm_steps,
                         "--cfg-weight", "0.5",
                         "--exaggeration", "0.5",
                         "--temp", "0.8",
@@ -338,6 +483,7 @@ class ChatterboxTtsProvider:
                 self._process = process
                 self._process_voice = voice_id
                 self._ready = False
+                self._stdout_closed = False
                 self._error = None
                 self._tail.clear()
                 self._ready_event.clear()
@@ -347,7 +493,7 @@ class ChatterboxTtsProvider:
                 tail = " | ".join(self._tail[-8:])
                 self.cancel()
                 detail = f": {tail}" if tail else ""
-                raise RuntimeError(f"Chatterbox nie zgłosił gotowości Vulkan w 120 s{detail}")
+                raise RuntimeError(f"Chatterbox nie zgłosił gotowości w 120 s{detail}")
             with self._lock:
                 cancelled = expected_epoch != self._epoch
                 if not self._ready:
@@ -384,7 +530,12 @@ class ChatterboxTtsProvider:
             raise ValueError('Tempo musi mieścić się między 0,5 a 2.')
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Chatterbox: pusty tekst")
+        line = " ".join(text.split()) + "\n"
+        if not any(character.isalnum() or not character.isascii() for character in line):
+            raise ValueError('Chatterbox: brak tekstu do odczytania')
 
+        diagnostic = performance_diagnostics_enabled()
+        submitted_at = time.monotonic() if diagnostic else None
         with self._synthesis_lock:
             with self._lock:
                 epoch = self._epoch if expected_epoch is None else expected_epoch
@@ -397,40 +548,55 @@ class ChatterboxTtsProvider:
                 self._pcm.clear()
                 self._error = None
                 self._pcm_last_update = None
+                self._expected_pcm_bytes = None
+                self._pcm_count_valid = True
+                self._request_done = False
                 self._request_event.clear()
-            line = " ".join(text.split()) + "\n"
+            dispatched_at = time.monotonic() if diagnostic else None
             process.stdin.write(line.encode("utf-8"))
             process.stdin.flush()
 
             started = time.monotonic()
             if not self._request_event.wait(timeout=3600):
+                self._discard(process)
                 raise RuntimeError("Chatterbox przekroczył czas generowania")
-            if process.poll() is not None:
-                raise RuntimeError("Chatterbox zakończył działanie: " + " | ".join(self._tail[-8:]))
-            if epoch != self._epoch:
-                raise RuntimeError("Chatterbox: odrzucono spóźniony wynik")
-            if self._error:
-                raise RuntimeError(self._error)
-            end = time.monotonic() + 0.2
-            while time.monotonic() < end:
-                with self._lock:
-                    last_update = self._pcm_last_update
-                remaining = end - time.monotonic()
-                if last_update is not None and time.monotonic() - last_update >= 0.05:
-                    break
-                time.sleep(min(0.01, remaining))
+            with self._lock:
+                if epoch != self._epoch:
+                    raise RuntimeError("Chatterbox: odrzucono spóźniony wynik")
+                request_done = self._request_done
+                tail = " | ".join(self._tail[-8:])
+            if not request_done or process.poll() is not None:
+                self._discard(process)
+                raise RuntimeError("Chatterbox zakończył działanie: " + tail)
+            expected = self._wait_for_pcm(epoch)
             with self._lock:
                 if epoch != self._epoch:
                     raise RuntimeError("Chatterbox: odrzucono spóźniony wynik")
                 pcm = bytes(self._pcm)
+                pcm_at = time.monotonic() if diagnostic else None
                 self._pcm.clear()
-        if not pcm or len(pcm) % 2:
+                error = self._error
+            complete = expected is None or len(pcm) == expected
+            if not complete:
+                self._discard(process)
+            if error:
+                raise RuntimeError(error)
+        if not complete or not pcm or len(pcm) % 2:
             raise RuntimeError("Chatterbox nie zwrócił poprawnego PCM16")
         pcm = stretch_pcm(pcm, RATE, speech_rate)
         with self._lock:
             if epoch != self._epoch:
                 raise RuntimeError("Chatterbox: odrzucono spóźniony wynik")
-        elapsed = (time.monotonic() - started) * 1000
+            mode = self._performance_mode
+            device = self._device_mode
+        finished_at = time.monotonic()
+        elapsed = (finished_at - started) * 1000
+        audio_ms = len(pcm) / 2 / RATE * 1000
+        if diagnostic:
+            voice_kind = 'imported' if CUSTOM_ID.fullmatch(voice_id) else voice_id
+            performance_event('synthesis', mode=mode, device=device, voice_kind=voice_kind, worker_reused=reused,
+                              total_ms=round((finished_at - submitted_at) * 1000, 3),
+                              native_ms=round((pcm_at - dispatched_at) * 1000, 3), audio_ms=round(audio_ms, 3))
         return PcmAudio(
             samples=pcm,
             sample_rate=RATE,
@@ -439,6 +605,6 @@ class ChatterboxTtsProvider:
             provider_id=CHATTERBOX_ID,
             elapsed_ms=elapsed,
             worker_reused=reused,
-            audio_duration_ms=len(pcm) / 2 / RATE * 1000,
+            audio_duration_ms=audio_ms,
             pending_limit=1,
         )

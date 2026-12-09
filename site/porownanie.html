@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porównanie silników | NarratorVerse</title>
+<meta name="description" content="Czasy syntezy mowy, odczytu napisów i rozpoznawania mowy w lokalnych próbach NarratorVerse.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/porownanie.css">
+</head>
+<body>
+<a class="skip-link" href="#tresc">Przejdź do treści</a>
+
+<header class="site-header">
+  <div class="container site-header-inner">
+    <a class="brand" href="./">
+      <img src="assets/logo-64.png" width="32" height="32" alt="">
+      <span>NarratorVerse</span>
+    </a>
+    <nav class="site-nav" aria-label="Główna nawigacja">
+      <ul>
+        <li><a href="./">Start</a></li>
+        <li><a href="pobieranie.html">Pobieranie</a></li>
+        <li><a href="instrukcja.html">Instrukcja</a></li>
+        <li><a href="porownanie.html" aria-current="page">Porównanie silników</a></li>
+        <li><a href="projekt.html">Projekt</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+
+<main id="tresc">
+  <div class="page-intro">
+    <div class="container">
+      <h1>Porównanie silników</h1>
+      <p>Wyniki lokalnych prób na Debianie w QEMU. Każdy wykres porównuje modele na tym samym wejściu. Czas na docelowym komputerze i w grze może się różnić.</p>
+    </div>
+  </div>
+  <div class="container page-layout">
+    <nav class="page-toc" aria-labelledby="spis-tresci">
+      <h2 id="spis-tresci">Na tej stronie</h2>
+      <ul>
+        <li><a href="#tts">Synteza mowy (TTS)</a></li>
+        <li><a href="#ocr">Odczyt napisów (OCR)</a></li>
+        <li><a href="#asr">Rozpoznawanie mowy (ASR)</a></li>
+        <li><a href="#do-zmierzenia">Do zmierzenia</a></li>
+      </ul>
+    </nav>
+    <article class="page-content">
+      <h2 id="tts">Synteza mowy (TTS)</h2>
+      <p>Pocket Polish 6L INT8 jest opcjonalnym silnikiem eksperymentalnym w 0.4.0. FP32 zmierzono jako wariant testowy.</p>
+      <p>Trzy polskie zdania po trzy przebiegi. Mediana z dziewięciu prób na 2 vCPU SSE4.2 bez AVX, po załadowaniu modeli i jednej rozgrzewce. Zegar rusza przy przekazaniu tekstu. Pierwszy pomiar kończy się na pierwszym niepustym fragmencie PCM16, drugi po wygenerowaniu całego dźwięku. Zapis pliku i odtwarzanie są poza pomiarem.</p>
+      <figure class="benchmark-chart">
+        <figcaption>Od tekstu do pierwszego PCM</figcaption>
+        <div class="benchmark-plot">
+          <ul class="benchmark-bars" role="list">
+              <li>
+                <span class="benchmark-label">Piper · Voidek e991</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 26.05%"></span></span>
+                <strong class="benchmark-value">0,521 s</strong>
+              </li>
+              <li>
+                <span class="benchmark-label">Pocket · FP32</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar benchmark-bar--experimental" style="--width: 11.7%"></span></span>
+                <strong class="benchmark-value">0,234 s</strong>
+              </li>
+              <li>
+                <span class="benchmark-label">Pocket · INT8</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar benchmark-bar--experimental" style="--width: 10%"></span></span>
+                <strong class="benchmark-value">0,200 s</strong>
+              </li>
+          </ul>
+          <div class="benchmark-axis" aria-hidden="true"><span>0</span><span>0,5</span><span>1</span><span>1,5</span><span>2 s</span></div>
+        </div>
+      </figure>
+      <figure class="benchmark-chart">
+        <figcaption>Od tekstu do końca syntezy</figcaption>
+        <div class="benchmark-plot">
+          <ul class="benchmark-bars" role="list">
+              <li>
+                <span class="benchmark-label">Piper · Voidek e991</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 26.05%"></span></span>
+                <strong class="benchmark-value">0,521 s</strong>
+              </li>
+              <li>
+                <span class="benchmark-label">Pocket · FP32</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar benchmark-bar--experimental" style="--width: 90.7%"></span></span>
+                <strong class="benchmark-value">1,814 s</strong>
+              </li>
+              <li>
+                <span class="benchmark-label">Pocket · INT8</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar benchmark-bar--experimental" style="--width: 76.05%"></span></span>
+                <strong class="benchmark-value">1,521 s</strong>
+              </li>
+          </ul>
+          <div class="benchmark-axis" aria-hidden="true"><span>0</span><span>0,5</span><span>1</span><span>1,5</span><span>2 s</span></div>
+        </div>
+      </figure>
+      <p>Piper używał głosu Voidek e991 (ONNX, SHA-256 <code>ca2ad0a2…</code>), jednego wątku i tempa 1×. W próbie użyto Pocket TTS 4.0.1 z Polish 6L (<code>a8630f2</code>) na Torch 2.15.0+cpu, dwa wątki. INT8 z QNNPACK obejmował warstwy attention i FFN, a reszta modelu liczyła w FP32. Wyniki opisują czas syntezy.</p>
+
+      <p>Na świeżej instalacji 0.4.0, na Debianie w QEMU (2 vCPU SSE4.2 bez AVX), Pocket INT8 potrzebował 12,04 s na rozgrzanie. Dla głosu domyślnego mediana do pierwszego PCM wyniosła 0,188 s, a do końca syntezy 1,917 s. To trzy zdania po trzy przebiegi przy 1× i dwóch wątkach. Zegar rusza przy przekazaniu tekstu. Syntezę zmierzono bez odtwarzania. Wykresy powyżej pochodzą ze starszej serii z innym głosem Pocket.</p>
+      <p>W osobnej próbie OCR na Debianie w QEMU (2 vCPU SSE4.2 bez AVX, PipeWire z testowym wyjściem) rozgrzewanie Pocket INT8 trwało 13,64 s. Następnie od przyjęcia pierwszego syntetycznego napisu do pierwszego PCM w Qt minęło 0,49 s. Użyto wcześniej zaimportowanego głosu i tempa 1×. Ten pomiar obejmuje odcinek toru OCR, więc jest opisany osobno od wykresów syntezy.</p>
+      <p>Pocket potrafi nagle zmienić barwę, intonację i głośność. Zdarzają się przekręcone słowa i urwane fragmenty zdań. Gotowy głos brzmi nierówno. <a href="instrukcja.html#pocket">Instrukcja głosu domyślnego i lokalnego klonowania</a>.</p>
+
+      <h2 id="ocr">Odczyt napisów (OCR)</h2>
+      <p>Na 2 vCPU SSE4.2 bez AVX2, z Qt offscreen i osobnym wyjściem testowym PipeWire, każdy wariant dostał po pięć syntetycznych plansz w jednej sesji. Mediana liczy czas od pierwszej klatki z napisem do pierwszego PCM przetworzonego przez Qt. Obejmuje rozpoznawanie, Argosa i syntezę głosem Piper Gosia.</p>
+      <figure class="benchmark-chart">
+        <figcaption>Napisy angielskie → polski lektor</figcaption>
+        <div class="benchmark-plot">
+          <ul class="benchmark-bars" role="list">
+              <li>
+                <span class="benchmark-label">Tesseract · eng</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 33.7333%"></span></span>
+                <strong class="benchmark-value">1,012 s</strong>
+              </li>
+              <li>
+                <span class="benchmark-label">RapidOCR · PP-OCRv6 small</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 73.3333%"></span></span>
+                <strong class="benchmark-value">2,200 s</strong>
+              </li>
+          </ul>
+          <div class="benchmark-axis" aria-hidden="true"><span>0</span><span>0,75</span><span>1,5</span><span>2,25</span><span>3 s</span></div>
+        </div>
+      </figure>
+      <figure class="benchmark-chart">
+        <figcaption>Napisy hiszpańskie → polski lektor</figcaption>
+        <div class="benchmark-plot">
+          <ul class="benchmark-bars" role="list">
+              <li>
+                <span class="benchmark-label">Tesseract · spa</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 40.5667%"></span></span>
+                <strong class="benchmark-value">1,217 s</strong>
+              </li>
+              <li>
+                <span class="benchmark-label">RapidOCR · PP-OCRv6 small</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 87.5%"></span></span>
+                <strong class="benchmark-value">2,625 s</strong>
+              </li>
+          </ul>
+          <div class="benchmark-axis" aria-hidden="true"><span>0</span><span>0,75</span><span>1,5</span><span>2,25</span><span>3 s</span></div>
+        </div>
+      </figure>
+      <p>Tesseract pracował w stałym procesie z danymi <code>tessdata_fast</code> w rewizji <code>8741641</code> (odpowiednio <code>eng</code> lub <code>spa</code>). RapidOCR 3.10.0 używał PP-OCRv6 small na CPU. Dla angielskiego działał Argos EN→PL INT8, a dla hiszpańskiego także Argos ES→EN FP32.</p>
+
+      <h2 id="asr">Rozpoznawanie mowy (ASR)</h2>
+      <p>Próba samego dekodowania na Debianie, QEMU 2 vCPU SSE4.2 bez AVX, 18 GB RAM, bez GPU. Każdy model dostał te same dziesięć fragmentów w obrębie języka, wydzielonych ustawieniem Szybsza reakcja. Wejście stanowiła syntetyczna mowa z muzyką 12 dB ciszej. Wartości to mediany czasu dekodowania fragmentu, po jednej rozgrzewce i jednym przebiegu. Podział mowy, tłumaczenie i lektor są poza zegarem.</p>
+      <figure class="benchmark-chart">
+        <figcaption>Dekodowanie mowy angielskiej</figcaption>
+        <div class="benchmark-plot">
+          <ul class="benchmark-bars" role="list">
+              <li>
+                <span class="benchmark-label">Whisper Small · beam 5</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 84.6875%"></span></span>
+                <strong class="benchmark-value">6,775 s</strong>
+              </li>
+              <li>
+                <span class="benchmark-label">Parakeet v3 · greedy</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 22.925%"></span></span>
+                <strong class="benchmark-value">1,834 s</strong>
+              </li>
+          </ul>
+          <div class="benchmark-axis" aria-hidden="true"><span>0</span><span>2</span><span>4</span><span>6</span><span>8 s</span></div>
+        </div>
+      </figure>
+      <figure class="benchmark-chart">
+        <figcaption>Dekodowanie mowy hiszpańskiej</figcaption>
+        <div class="benchmark-plot">
+          <ul class="benchmark-bars" role="list">
+              <li>
+                <span class="benchmark-label">Whisper Small · beam 5</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 89.625%"></span></span>
+                <strong class="benchmark-value">7,170 s</strong>
+              </li>
+              <li>
+                <span class="benchmark-label">Parakeet v3 · greedy</span>
+                <span class="benchmark-track" aria-hidden="true"><span class="benchmark-bar" style="--width: 22.425%"></span></span>
+                <strong class="benchmark-value">1,794 s</strong>
+              </li>
+          </ul>
+          <div class="benchmark-axis" aria-hidden="true"><span>0</span><span>2</span><span>4</span><span>6</span><span>8 s</span></div>
+        </div>
+      </figure>
+      <p>Whisper Small INT8 (SYSTRAN <code>536b066</code>, CTranslate2 4.9.0) używał beam 5. NVIDIA Parakeet TDT 0.6B v3 INT8 (eksport ONNX <code>8f23f0c</code>, ONNX Runtime 1.32.0) dekodował w trybie greedy. Każdy model dostał cztery wątki na 2 vCPU. Pomiar służył sprawdzeniu obu modeli na identycznych fragmentach.</p>
+
+      <h2 id="do-zmierzenia">Do zmierzenia na komputerze z grą</h2>
+      <ul>
+        <li><strong>TTS</strong> Porównać Pipera, Supertonic 3 i Chatterboxa na tym samym tekście. Zmierzyć pierwszy PCM i pełną syntezę. Dla Chatterboxa zapisać osobno czasy trybów Szybkość i Jakość oraz model karty i sterownik.</li>
+        <li><strong>OCR</strong> Podać obu silnikom te same klatki z gry. Zmierzyć czas samego rozpoznawania, czas do pierwszego PCM oraz policzyć pominięte i powtórzone napisy.</li>
+        <li><strong>ASR</strong> Przepuścić ten sam klip z grą przez PipeWire, z identycznym podziałem mowy i lektorem. Zmierzyć czas do transkrypcji i do pierwszego PCM. Podać kompletność odczytów i liczbę zatrzymań kolejki.</li>
+      </ul>
+      <p>Dane na wykresach zebrano 5–7 grudnia 2026 r. Pomiar głosu domyślnego wykonano 9 grudnia.</p>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container site-footer-inner">
+    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Modele, głosy i zależności mają własne licencje.</p>
+    <ul>
+      <li><a href="projekt.html">Projekt i licencje</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse">Kod źródłowy</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse/issues">Zgłoś problem</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

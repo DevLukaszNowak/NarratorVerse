@@ -6,13 +6,13 @@ from .chatterbox_tts import CHATTERBOX_ID
 from .supertonic_tts import SUPERTONIC_ID
 
 
-VOICE_KEYS = {CHATTERBOX_ID: 'chatterbox_voice_id', SUPERTONIC_ID: 'supertonic_voice_id'}
+VOICE_KEYS = {CHATTERBOX_ID: 'chatterbox_voice_id', SUPERTONIC_ID: 'supertonic_voice_id', 'pocket': 'pocket_voice_id'}
 
 
 class OcrTtsProvider:
-    def __init__(self, piper, chatterbox, supertonic):
+    def __init__(self, piper, chatterbox, supertonic, pocket=None):
         self.piper = piper
-        self.providers = {p.provider_id: p for p in (piper, chatterbox, supertonic)}
+        self.providers = {p.provider_id: p for p in (piper, chatterbox, supertonic, pocket) if p is not None}
         self.active = piper
 
     def provider_for(self, provider_id):

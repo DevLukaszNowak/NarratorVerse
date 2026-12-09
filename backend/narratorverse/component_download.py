@@ -1,6 +1,6 @@
 """Resumable pinned HTTPS downloads. Unverified files never become components."""
 from contextlib import contextmanager
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 import hashlib
 from http.client import IncompleteRead, HTTPException
 import os
@@ -9,8 +9,10 @@ import re
 import shutil
 import socket
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 from urllib.request import Request, urlopen
+
+CANCELLED = 'Pobieranie anulowane. Zapisano pobraną część; ponowna instalacja wznowi pobieranie.'
 
 
 class DownloadCancelled(RuntimeError):
@@ -41,6 +43,61 @@ def cancellable_response(response, cancelled):
         finished.set()
 
 
+def open_cancellable(opener, request, timeout, cancelled):
+    """Connect and wait for headers in a helper thread, so Cancel also works before the first byte."""
+    done, lock, state = Event(), Lock(), {}
+    def connect():
+        try:
+            response = opener(request, timeout=timeout)
+        except BaseException as error:
+            with lock:
+                state['error'] = error
+        else:
+            with lock:
+                abandoned = state.get('abandoned')
+                if not abandoned:
+                    state['response'] = response
+            if abandoned:
+                _close(response)
+        finally:
+            done.set()
+    Thread(target=connect, daemon=True, name='component-download-connect').start()
+    while not done.wait(.1):
+        if cancelled.is_set():
+            with lock:
+                state['abandoned'] = True
+                response = state.pop('response', None)
+            if response is not None:
+                _close(response)
+            raise DownloadCancelled(CANCELLED)
+    if 'error' in state:
+        raise state['error']
+    return state['response']
+
+
+def _close(response):
+    try:
+        getattr(response, 'close', lambda: None)()
+    except (OSError, HTTPException):
+        pass
+
+
+def artifact_label(artifact):
+    if artifact.target_relative_path and not artifact.archive_format:
+        return artifact.target_relative_path
+    return unquote(urlparse(artifact.source_url).path.rsplit('/', 1)[-1]).split('-', 1)[0]
+
+
+def _retry_reason(error):
+    if isinstance(error, HTTPError):
+        return f'serwer odpowiedział błędem HTTP {error.code}'
+    if isinstance(error, (TimeoutError, socket.timeout)) or 'timed out' in str(error):
+        return 'serwer przestał odpowiadać'
+    if isinstance(error, URLError):
+        return 'brak połączenia z serwerem'
+    return 'połączenie zostało przerwane'
+
+
 def file_matches(path, artifact):
     if path.is_symlink() or not path.is_file() or path.stat().st_size != artifact.size_bytes:
         return False
@@ -49,14 +106,19 @@ def file_matches(path, artifact):
 
 
 def download(artifact, destination, cache, cancelled, progress, approved_hosts,
-             *, opener=None, timeout=60, attempts=4, backoff=(1, 2, 4)):
-    """Cache survives retries/cancellation and the parent's transactional staging."""
+             *, opener=None, timeout=20, attempts=5, backoff=(1, 2, 4, 8), status=lambda _text: None):
+    """Cache survives retries/cancellation and the parent's transactional staging.
+
+    `timeout` covers connecting and every read, so a stalled transfer resumes from the saved part.
+    `attempts` counts failures in a row; an attempt that received data starts the count again.
+    """
     opener = opener or urlopen
+    label = artifact_label(artifact)
     cache = Path(cache)
     part, ready = cache/(artifact.sha256+'.part'), cache/(artifact.sha256+'.verified')
     def check_cancelled():
         if cancelled.is_set():
-            raise DownloadCancelled('Pobieranie anulowane. Zapisano pobraną część; ponowna instalacja wznowi pobieranie.')
+            raise DownloadCancelled(CANCELLED)
     def approved(url):
         parsed = urlparse(url)
         if parsed.scheme != 'https' or parsed.hostname not in approved_hosts:
@@ -77,8 +139,8 @@ def download(artifact, destination, cache, cancelled, progress, approved_hosts,
     ready.unlink(missing_ok=True)
     if part.exists() and (part.is_symlink() or part.stat().st_size > artifact.size_bytes):
         part.unlink()
-    last_error = None
-    for attempt in range(attempts):
+    last_error, failures = None, 0
+    while True:
         check_cancelled()
         if file_matches(part, artifact):
             part.replace(ready);publish();return
@@ -90,13 +152,16 @@ def download(artifact, destination, cache, cancelled, progress, approved_hosts,
         if offset:
             headers['Range'] = f'bytes={offset}-'
         request = Request(artifact.source_url, headers=headers)
+        received = 0
+        status(f'Łączenie z serwerem: {label}…')
         try:
-            with opener(request, timeout=timeout) as response, cancellable_response(response, cancelled):
+            with open_cancellable(opener, request, timeout, cancelled) as response, \
+                    cancellable_response(response, cancelled):
                 approved(response.geturl())
-                status = response.status
+                code = response.status
                 if response.headers.get('Content-Encoding', 'identity').lower() != 'identity':
                     raise RuntimeError('Nieobsługiwane kodowanie pobieranego modelu')
-                if status == 206:
+                if code == 206:
                     match = re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)', response.headers.get('Content-Range', ''))
                     if not match:
                         raise RuntimeError('Niepoprawna odpowiedź HTTP Range (Content-Range)')
@@ -105,15 +170,15 @@ def download(artifact, destination, cache, cancelled, progress, approved_hosts,
                         raise RuntimeError('Niepoprawny zakres odpowiedzi HTTP; plik częściowy zachowano')
                     body_size = end-start+1
                     mode = 'ab' if offset else 'wb'
-                elif status == 200:
+                elif code == 200:
                     # Server ignored Range. Replace, never append a full response.
                     offset, body_size, mode = 0, artifact.size_bytes, 'wb'
                 else:
-                    raise RuntimeError(f'Nieoczekiwana odpowiedź HTTP {status}')
+                    raise RuntimeError(f'Nieoczekiwana odpowiedź HTTP {code}')
                 declared = response.headers.get('Content-Length')
                 if declared is not None and (not declared.isdigit() or int(declared) != body_size):
                     raise RuntimeError('Niepoprawna długość odpowiedzi HTTP')
-                received = 0
+                status(f'Pobieranie: {label}')
                 progress(offset, artifact.size_bytes)
                 with part.open(mode) as output:
                     while True:
@@ -154,9 +219,12 @@ def download(artifact, destination, cache, cancelled, progress, approved_hosts,
             last_error = error
         except (TimeoutError, socket.timeout, URLError, HTTPException, ConnectionError, OSError) as error:
             last_error = error
-        if attempt+1 < attempts:
-            delay = backoff[min(attempt, len(backoff)-1)] if backoff else 0
-            if cancelled.wait(delay):check_cancelled()
-    check_cancelled()
-    raise RuntimeError(f'Pobieranie przerwane po {attempts} próbach: {last_error}. '
+        check_cancelled()
+        failures = 0 if received else failures + 1
+        if failures >= attempts:
+            break
+        delay = backoff[min(max(failures - 1, 0), len(backoff)-1)] if backoff else 0
+        status(f'Pobieranie {label}: {_retry_reason(last_error)}. Ponawiam za {delay} s, pobrana część zostaje.')
+        if cancelled.wait(delay):check_cancelled()
+    raise RuntimeError(f'Pobieranie przerwane po {attempts} nieudanych próbach z rzędu: {last_error}. '
                        'Zapisano plik częściowy. Kliknij Zainstaluj/Napraw, aby wznowić.') from last_error

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instrukcja obsługi — NarratorVerse</title>
+<meta name="description" content="Instrukcja dotyczy NarratorVerse 0.4.0. Zacznij od Pipera i sprawdź głos w zakładce Szybki odczyt.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#tresc">Przejdź do treści</a>
+
+<header class="site-header">
+  <div class="container site-header-inner">
+    <a class="brand" href="./">
+      <img src="assets/logo-64.png" width="32" height="32" alt="">
+      <span>NarratorVerse</span>
+    </a>
+    <nav class="site-nav" aria-label="Główna nawigacja">
+      <ul>
+        <li><a href="./">Start</a></li>
+        <li><a href="pobieranie.html">Pobieranie</a></li>
+        <li><a href="instrukcja.html" aria-current="page">Instrukcja</a></li>
+        <li><a href="porownanie.html">Porównanie silników</a></li>
+        <li><a href="projekt.html">Projekt</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+
+<main id="tresc">
+  <div class="page-intro">
+    <div class="container">
+      <h1>Instrukcja obsługi</h1>
+      <p>Instrukcja dotyczy NarratorVerse 0.4.0. Zacznij od Pipera i sprawdź głos w zakładce Szybki odczyt.</p>
+    </div>
+  </div>
+  <div class="container page-layout">
+    <nav class="page-toc" aria-labelledby="spis-tresci">
+      <h2 id="spis-tresci">Na tej stronie</h2>
+      <ul>
+        <li><a href="#ocr">Odczyt napisów (OCR)</a></li>
+        <li><a href="#asr">Lektor z dźwięku (ASR)</a></li>
+        <li><a href="#tlumaczenie">Tłumaczenie</a></li>
+        <li><a href="#szybki-odczyt">Szybki odczyt</a></li>
+        <li><a href="#glosy">Głosy i silniki</a></li>
+        <li><a href="#dzwiek">Głośność i tempo</a></li>
+        <li><a href="#problemy">Rozwiązywanie problemów</a></li>
+      </ul>
+    </nav>
+    <article class="page-content">
+      <h2 id="ocr">Odczyt napisów z ekranu (OCR)</h2>
+      <p>W docelowym pakiecie 0.4.0 modele OCR wybierasz w <strong>Modelach</strong>. Pobierz dane Tesseracta dla języka napisów albo RapidOCR. Modele ASR instaluje się osobno w tej samej zakładce.</p>
+      <ol>
+        <li>Włącz napisy w grze i przejdź w NarratorVerse do <strong>OCR</strong>.</li>
+        <li>Ustaw język napisów na <strong>Polski (bez tłumaczenia)</strong>, <strong>Angielski → polski</strong> albo <strong>Hiszpański → polski</strong>. Na początek wybierz Tesseract i głos Voidek z Pipera. Jeśli Tesseract myli litery, wypróbuj RapidOCR na tym samym fragmencie gry.</li>
+        <li>Jako rodzaj źródła wybierz <strong>Okno</strong> albo <strong>Ekran</strong>. Zapisz zmiany profilu, naciśnij <strong>Wybierz źródło</strong> i potwierdź udostępnianie w oknie systemowym.</li>
+        <li>Otwórz <strong>Wybierz obszar napisów</strong> i zaznacz prostokąt wokół napisów w podglądzie. Zostaw miejsce na wszystkie wiersze. Jeśli obok dialogów widać minimapę lub znaczniki zadań, zostaw je poza zaznaczeniem. Zatwierdź obszar i wybierz <strong>Rozpocznij czytanie</strong>.</li>
+      </ol>
+      <p><strong>Wstrzymaj</strong> zatrzymuje czytanie i zostawia udostępnianie włączone. <strong>Zatrzymaj</strong> kończy sesję i zamyka przechwytywanie. Profil pamięta prostokąt napisów. System może ponownie poprosić o zgodę na udostępnianie.</p>
+      <p>W OCR możesz włączyć <strong>Blokuj ponowny odczyt</strong>. Okno wynosi od 1 do 10 sekund od rozpoczęcia odczytu, domyślnie 4,5 sekundy. Opcja może pominąć również celowo powtórzoną kwestię. Przy zwykłych seriach typu „Gazu! Gazu! Gazu!” przydaje się skracanie powtórzeń przed syntezą.</p>
+
+      <h2 id="asr">Lektor z dźwięku gry (ASR)</h2>
+      <p>ASR jest w wersji alfa. Rozpoznaje mowę z wybranego strumienia za pomocą Whisper Small lub Parakeet v3. Oba modele pracują na procesorze. Muzyka i efekty mogą zasłonić dialog, a przygotowanie tłumaczenia i głosu zajmuje trochę czasu. Program pokazuje fragmenty w kolejności i może pominąć część przy szybkiej wymianie zdań.</p>
+      <ol>
+        <li>W <strong>Modelach</strong> zainstaluj <strong>Wspólne środowisko ASR (CPU)</strong> i jeden model, Whisper Small albo Parakeet v3.</li>
+        <li>Uruchom grę i poczekaj, aż zacznie odtwarzać dźwięk. W <strong>ASR</strong> kliknij <strong>Odśwież listę gier</strong>, po czym wybierz <strong>Aplikację</strong> i <strong>Strumień audio</strong>.</li>
+        <li>W sekcji <strong>Rozpoznawanie i głos</strong> wybierz zainstalowany model, język mowy, głos i tempo. Zostaw <strong>Czytaj tłumaczenie</strong> włączone, jeśli chcesz słyszeć polskiego lektora. Po wyłączeniu nadal zobaczysz transkrypcję i tłumaczenie.</li>
+        <li>Kliknij <strong>Rozpocznij</strong> i spójrz na panel <strong>Transkrypcja i tłumaczenie</strong>. Przed zmianą źródła zakończ sesję przyciskiem <strong>Zatrzymaj</strong>.</li>
+      </ol>
+      <p>Ustawienie <strong>Podział mowy</strong> wpływa na to, kiedy rozpoznawanie dostaje następny fragment. Zacznij od <strong>Szybszej reakcji</strong>. Porównaj <strong>Dłuższy kontekst</strong>, jeśli zdania często urywają się w połowie, lub <strong>Wcześniejszy podział</strong>, jeśli chcesz sprawdzić krótsze fragmenty.</p>
+
+      <p>Eksperymentalny lektor dwugłosowy w ASR dobiera głos do fragmentu mowy. Wybierz dwa głosy tego samego silnika i zainstaluj komponent doboru głosu w Modelach. Przy niepewnym dopasowaniu ASR używa wybranego głosu domyślnego.</p>
+
+      <h2 id="tlumaczenie">Tłumaczenie na polski</h2>
+      <p>OCR i ASR tłumaczą z angielskiego lub hiszpańskiego. Dla hiszpańskiego doinstaluj w <strong>Modelach</strong> Argos ES→EN. Jeśli do hiszpańskich napisów wybierasz Tesseract, doinstaluj jego dane językowe. RapidOCR możesz użyć z paczki. W obu trybach możesz osobno wybrać profil <strong>Zrównoważony</strong> lub <strong>Szybki</strong>. Zrównoważony rozważa do czterech wersji w każdym kroku, a Szybki wybiera jedną.</p>
+      <p>Domyślny silnik to Argos Translate. QuickMT jest eksperymentalny i zależy od konfiguracji uruchomienia. W sekcji <strong>Ustawienia / Tłumaczenie</strong> znajdziesz ustawienia OCR i ASR oraz przejście do modeli. Tłumaczenie działa na komputerze.</p>
+
+      <h2 id="szybki-odczyt">Szybki odczyt</h2>
+      <ol>
+        <li>Otwórz <strong>Szybki odczyt</strong> i wpisz lub wklej do 10 000 znaków po polsku.</li>
+        <li>W panelu <strong>Głos odczytu</strong> wybierz silnik i głos, a następnie ustaw tempo i głośność. Te ustawienia dotyczą szybkiego odczytu.</li>
+        <li>Kliknij <strong>Czytaj</strong>. Przyciskiem <strong>Zatrzymaj</strong> przerwiesz odczyt, a po jego zakończeniu <strong>Wyczyść tekst</strong> opróżni pole. Jeśli trwa sesja OCR, wstrzymaj jej czytanie przed uruchomieniem szybkiego odczytu.</li>
+      </ol>
+      <p>W tej zakładce program czyta tekst w takiej postaci, w jakiej go wkleisz. Nie korzysta z przechwytywania ani tłumaczenia.</p>
+
+      <h2 id="glosy">Głosy i silniki syntezy mowy</h2>
+      <p>W <strong>Głosach</strong> możesz zaimportować i odsłuchać głosy. Silnik i głos do właściwego czytania ustaw osobno w OCR, ASR albo Szybkim odczycie. W OCR zapisz zmianę przed odsłuchem.</p>
+
+      <h3>Piper</h3>
+      <p>Domyślny silnik na procesor. W paczce jest głos Voidek. Aby dodać model, w <strong>Głosy / Piper</strong> wybierz <strong>Importuj głos</strong> i zaznacz razem plik <code>.onnx</code> oraz pasujący <code>.onnx.json</code>. Wybierz model przystosowany do mowy po polsku.</p>
+
+      <h3>Supertonic 3</h3>
+      <p>Silnik działa na procesorze. Zainstaluj model w zakładce <strong>Modele</strong> i wypróbuj głos M5-02. Gotowy styl dodasz przez <strong>Importuj styl JSON</strong> w bibliotece Supertonic 3.</p>
+      <p>W Modelach możesz też zainstalować osobny komponent dopasowania barwy. Wybierz <strong>Dopasuj barwę</strong>, nazwij głos i potwierdź, że możesz użyć nagrania. Wskaż 3–20 sekund w formacie WAV PCM. W miarę możliwości użyj 15–20 sekund wyraźnej mowy jednej osoby. Opcjonalnie wpisz słowa z próbki, aby ułatwić dopasowanie tempa. Aplikacja przygotuje głos inspirowany próbką. Możesz go odsłuchać i zapisać jako styl JSON. Podobieństwo jest różne i funkcja pozostaje eksperymentalna.</p>
+
+      <h3>Chatterbox Multilingual V3</h3>
+      <p>Eksperymentalny silnik korzysta ze sprzętowego Vulkanu i pozwala przygotować własny głos. Otwórz <strong>Głosy / Chatterbox</strong>, kliknij <strong>Importuj głos z WAV</strong>, podaj nazwę i potwierdź prawo do użycia próbki. Wybierz WAV PCM dłuższy niż 5 sekund i nie dłuższy niż 60 sekund. Warto zacząć od 10–15 sekund mowy jednej osoby bez muzyki i szumu.</p>
+      <p>Aplikacja raz przygotowuje profil na procesorze i zachowuje go lokalnie. Odsłuchasz go w <strong>Głosach</strong>, a do czytania wybierzesz w OCR, ASR lub Szybkim odczycie. Jeśli usuniesz głos użyty w profilu, wybierz inny przed następną sesją.</p>
+      <p>W <strong>Ustawienia / Wydajność</strong> wybierzesz <strong>Szybkość</strong> lub <strong>Jakość</strong>. Ustawienie dotyczy wszystkich trybów odczytu. Szybszy wariant może zmienić brzmienie.</p>
+
+      <h3 id="pocket">Pocket Polish 6L INT8</h3>
+      <p>Pocket działa na procesorze i jest eksperymentalny. W <strong>Modelach</strong> włącz <strong>Pocket TTS (CPU)</strong>. Potem w <strong>Głosach</strong> możesz od razu odsłuchać <strong>Głos domyślny</strong>. Aby go użyć do czytania, wybierz Pocket w ustawieniach OCR, ASR lub Szybkiego odczytu.</p>
+      <p>Aby sklonować głos lokalnie, kliknij <strong>Importuj głos z WAV</strong> w bibliotece Pocket. Podaj nazwę i potwierdź, że możesz wykorzystać nagranie. Wybierz WAV PCM od 3 do 30 sekund. Pocket używa do 10 sekund od początku próbki. Najlepiej, gdy słychać na niej tylko jedną osobę, bez muzyki i szumu. Aplikacja zapisuje profil głosu lokalnie.</p>
+      <p>Głos domyślny powstał z demonstracyjnej próbki <code>reference.wav</code> z polskiej części CML-TTS (CC BY 4.0), udostępnionej przez shefowl. Autorzy zbioru to Frederico S. Oliveira, Edresson Casanova, Arnaldo Cândido Júnior, Anderson S. Soares i Arlindo R. Galvão Filho. <a href="https://huggingface.co/shefowl/pocket-tts-polish-6l/blob/a8630f2a39055d3e5a91acb7922e31bd0c506cfe/reference.wav">Próbka źródłowa</a> · <a href="https://www.openslr.org/146/">CML-TTS</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+      <p>W czystej instalacji na Debianie w QEMU, na 2 vCPU SSE4.2 bez AVX, rozgrzanie modelu zajęło 12,04 s. Przy tempie 1× głos domyślny zwracał pierwszy PCM po 0,188 s od otrzymania tekstu (mediana dziewięciu rozgrzanych prób syntezy).</p>
+      <p>Pocket potrafi nagle zmienić barwę, intonację i głośność. Zdarzają się przekręcone słowa i urwane fragmenty zdań. Gotowy głos brzmi nierówno. <a href="https://github.com/DevLukaszNowak/NarratorVerse/issues/5">Zgłoś przykład</a>. <a href="porownanie.html#tts">Pomiary syntezy i odczytu po rozgrzaniu</a>.</p>
+
+      <h2 id="dzwiek">Głośność gry i tempo lektora</h2>
+      <p>Panel <strong>Balans lektora i gry</strong> w OCR i ASR edytuje ten sam profil. Włącz przyciszanie, wskaż aplikację audio i zapisz zmiany przed uruchomieniem sesji. Możesz wybrać tłumienie o 6, 12 lub 18 dB. Po odczycie program przywraca poprzednią głośność wybranemu strumieniowi.</p>
+      <p>Jeśli kwestie czekają w kolejce OCR lub ASR, adaptacyjne tempo przyspiesza odczyt w granicach, które ustawisz. Po rozładowaniu kolejki lektor wraca do tempa bazowego. Jeśli czyta za szybko, zmniejsz maksymalne przyspieszenie albo wyłącz je w ustawieniach danego trybu.</p>
+
+      <h2 id="problemy">Rozwiązywanie problemów</h2>
+      <details>
+        <summary>System nie pokazuje okna gry albo podgląd jest pusty</summary>
+        <p>Sprawdź, czy gra ma otwarte okno i czy systemowe udostępnianie ekranu działa w innych aplikacjach. Wybierz źródło ponownie. Jeśli portal nie pokazuje okna, spróbuj udostępnić ekran i zaznaczyć sam obszar napisów. Sprawdź też, czy zaplecze portalu pasuje do twojego środowiska graficznego.</p>
+      </details>
+      <details>
+        <summary>Lektor czyta fragmenty interfejsu gry albo gubi litery</summary>
+        <p>Zawęź zaznaczenie do miejsca, w którym pojawiają się napisy. Upewnij się, że obszar obejmuje także drugi wiersz i że język źródłowy zgadza się z ustawieniem OCR. Jeśli gra pozwala zmienić wygląd napisów, zwiększ ich rozmiar lub włącz tło. Następnie porównaj Tesseract i RapidOCR.</p>
+      </details>
+      <details>
+        <summary>Zdanie powtarza się albo lektor pomija część dialogu</summary>
+        <p>Sprawdź, czy napis nie znika na moment podczas zmiany ujęcia. W OCR możesz wypróbować blokadę ponownego odczytu. Jeśli kolejka narasta, porównaj ten sam dialog na domyślnym Piperze i sprawdź ustawienie adaptacyjnego tempa.</p>
+      </details>
+      <details>
+        <summary>ASR lub przyciszanie nie widzi dźwięku gry</summary>
+        <p>Włącz dźwięk w grze, odśwież listę i ponownie wybierz strumień. Sprawdź działanie PipeWire i warstwy zgodności PulseAudio. Jeśli gra odtworzyła strumień po zmianie urządzenia wyjściowego, zatrzymaj sesję i wskaż właściwy strumień od nowa.</p>
+      </details>
+      <details>
+        <summary>Brakuje głosu, modelu lub tłumaczenia</summary>
+        <p>Zakończ sesję, otwórz <strong>Modele</strong> i sprawdź stan potrzebnych plików. Dla uszkodzonego lub niekompletnego składnika użyj <strong>Sprawdź pliki</strong> lub <strong>Napraw</strong>, jeśli program pokazuje tę opcję. Jeśli zawodzi Chatterbox, sprawdź sterownik Vulkan albo wybierz Pipera.</p>
+      </details>
+      <p>Jeśli problem wraca, w <a href="https://github.com/DevLukaszNowak/NarratorVerse/issues">zgłoszeniu na GitHubie</a> podaj wersję NarratorVerse, dystrybucję, środowisko graficzne, nazwę gry i kroki do odtworzenia. Przy kłopotach z mową dopisz użyty silnik i model. Usuń z załączników prywatne nazwy, ścieżki i nagrania.</p>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container site-footer-inner">
+    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Modele, głosy i zależności mają własne licencje.</p>
+    <ul>
+      <li><a href="projekt.html">Projekt i licencje</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse">Kod źródłowy</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse/issues">Zgłoś problem</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

@@ -4,6 +4,10 @@
  // Local, consistent 24px artwork. Decorative SVGs leave accessible names to labels.
  const shapes:Record<string,{base:string[];accent?:string[];solid?:boolean}>={
   narrator:{base:['M4 4h16v13H9l-5 4V4Z','M8 8h8M8 12h6']},
+  home:{base:['m3 10 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z']},
+  scan:{base:['M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4'],accent:['M7 9h10M7 13h7M7 17h4']},
+  text:{base:['M5 4h11l3 3v13H5Z'],accent:['M8 10h8M8 14h8M8 17h5']},
+  sliders:{base:['M4 6h16M4 12h16M4 18h16'],accent:['M8 4v4M16 10v4M10 16v4']},
   quick:{base:['M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM12 18v3M8 21h8'],accent:['M5 10v1a7 7 0 0 0 14 0v-1']},
   audio:{base:['M3 12h2m2-3v6m4-10v14m4-11v8m4-5v2m2-1h1']},
   components:{base:['m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9'],accent:['m8 5.25 8 4.5v4.5']},
