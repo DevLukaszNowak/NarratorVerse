@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NarratorVerse: polski lektor do gier na Linuksie</title>
+<meta name="description" content="NarratorVerse czyta napisy z gier i tłumaczy dialogi z angielskiego lub hiszpańskiego. Działa lokalnie na Linuksie.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#tresc">Przejdź do treści</a>
+
+<header class="site-header">
+  <div class="container site-header-inner">
+    <a class="brand" href="./">
+      <img src="assets/logo-64.png" width="32" height="32" alt="">
+      <span>NarratorVerse</span>
+    </a>
+    <nav class="site-nav" aria-label="Główna nawigacja">
+      <ul>
+        <li><a href="./" aria-current="page">Start</a></li>
+        <li><a href="pobieranie.html">Pobieranie</a></li>
+        <li><a href="instrukcja.html">Instrukcja</a></li>
+        <li><a href="porownanie.html">Porównanie silników</a></li>
+        <li><a href="projekt.html">Projekt</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="tresc">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-grid">
+      <div class="hero-text">
+        <h1 id="hero-title">Polski lektor do gier na&nbsp;Linuksie</h1>
+        <p class="lede">NarratorVerse czyta polskie napisy z gry i tłumaczy dialogi z angielskiego i hiszpańskiego. Jeśli gra nie ma napisów, może rozpoznać mowę z jej dźwięku. Odczyt i tłumaczenie działają na twoim komputerze.</p>
+        <div class="actions">
+          <a class="button button-primary" href="pobieranie.html">Pobierz 0.3.0</a>
+          <a class="button" href="instrukcja.html">Instrukcja</a>
+        </div>
+      </div>
+      <dl class="facts">
+        <div><dt>Wersja pokazana na zrzutach</dt><dd>0.4.0</dd></div>
+        <div><dt>System</dt><dd>Linux x86_64, Flatpak</dd></div>
+        <div><dt>Środowisko</dt><dd>GNOME Platform 49 z&nbsp;Flathuba</dd></div>
+        <div><dt>Licencja kodu</dt><dd>MIT</dd></div>
+      </dl>
+      <figure class="hero-media">
+        <a href="assets/interfejs-start.webp" aria-label="Powiększ widok zakładki Start">
+          <img src="assets/interfejs-start.webp" width="1120" height="578" decoding="async" alt="Zakładka Start z trzema trybami odczytu i podsumowaniem ustawień profilu.">
+        </a>
+        <figcaption>Zakładka Start z zainstalowanej paczki NarratorVerse 0.4.0.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+
+  <section class="section" id="filmy" aria-labelledby="filmy-tytul">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="filmy-tytul">Nagrania</h2>
+      </div>
+      <div class="recordings">
+        <a class="recording" href="https://www.youtube.com/watch?v=_p3SCUXbM0o" aria-labelledby="film-trailer">
+          <img src="assets/trailer-040.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="">
+          <div class="recording-caption">
+            <h3 id="film-trailer">Trailer 0.4.0 na YouTube</h3>
+            <p>Nowy interfejs i własny głos Chatterbox.</p>
+          </div>
+        </a>
+        <a class="recording" href="https://www.youtube.com/watch?v=fh4tBA_t4Jk" aria-labelledby="film-demo">
+          <img src="assets/demo-piper.jpg" width="480" height="360" loading="lazy" decoding="async" alt="">
+          <div class="recording-caption">
+            <h3 id="film-demo">Demonstracja w GTA V na YouTube</h3>
+            <p>Wydanie 0.3.0 z głosami Pipera.</p>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="tryby">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="tryby">Trzy sposoby czytania</h2>
+      </div>
+      <ul class="modes">
+        <li>
+          <h3>Napisy z ekranu</h3>
+          <p>Zaznacz miejsce, w którym gra wyświetla napisy. Lektor przeczyta tekst rozpoznany przez Tesseract lub RapidOCR.</p>
+          <p class="mode-note">Obszar napisów, głos i wybraną aplikację audio zapamiętuje profil.</p>
+        </li>
+        <li>
+          <h3>Dialogi z dźwięku gry</h3>
+          <p>Wybierz strumień dźwięku gry. Whisper Small lub Parakeet v3 rozpoznaje mowę, a NarratorVerse pokazuje polskie tłumaczenie i może je przeczytać.</p>
+          <p class="mode-note">ASR jest w wersji alfa. Środowisko, modele i opcjonalny dobór głosu do lektora dwugłosowego pobierzesz w Modelach.</p>
+        </li>
+        <li>
+          <h3>Szybki odczyt wklejonego tekstu</h3>
+          <p>Wklejasz polski tekst, do 10&nbsp;000 znaków, i słuchasz go wybranym głosem. Nie potrzebujesz do tego gry ani przechwytywania obrazu czy dźwięku.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="interfejs">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="interfejs">Nowy interfejs</h2>
+        <p>Zrzuty z natywnego okna 0.4.0. Kliknij obraz, aby go powiększyć.</p>
+      </div>
+      <div class="interface-gallery">
+        <figure>
+          <a href="assets/interfejs-ocr.webp" aria-label="Powiększ widok OCR">
+            <img src="assets/interfejs-ocr.webp" width="1120" height="780" alt="Wybór źródła obrazu i ustawienia rozpoznawania napisów w zakładce OCR." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Lektor napisów</figcaption>
+        </figure>
+        <figure>
+          <a href="assets/interfejs-asr.webp" aria-label="Powiększ widok ASR">
+            <img src="assets/interfejs-asr.webp" width="1120" height="780" alt="Wybór aplikacji i strumienia audio oraz panel na transkrypcję i tłumaczenie w zakładce ASR." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Lektor z dźwięku</figcaption>
+        </figure>
+        <figure>
+          <a href="assets/interfejs-glosy.webp" aria-label="Powiększ widok biblioteki głosów">
+            <img src="assets/interfejs-glosy.webp" width="1120" height="780" alt="Biblioteka głosów z filtrami, odsłuchem i wyborem silnika." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Biblioteka głosów</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="glosy">
+    <div class="container split">
+      <div class="section-head">
+        <h2 id="glosy">Głosy i dźwięk gry</h2>
+      </div>
+      <div class="prose">
+        <p>Domyślnie czyta Piper z głosem Voidek. Do wyboru są też Supertonic 3, który działa na procesorze, oraz eksperymentalny Chatterbox, który korzysta z karty graficznej przez sprzętowy Vulkan. Do Pipera możesz zaimportować własne modele. Opcjonalny Pocket Polish 6L INT8 klonuje głos lokalnie z pliku WAV. <a href="instrukcja.html#pocket">Jak włączyć Pocket</a>. Pocket potrafi nagle zmienić barwę, intonację i głośność. Zdarzają się przekręcone słowa i urwane fragmenty zdań. Gotowy głos brzmi nierówno.</p>
+        <p>Na czas odczytu lektor może przyciszyć wybraną grę o 6, 12 lub 18&nbsp;dB, a potem przywraca jej poprzednią głośność. Głośność systemu się nie zmienia. Gdy kwestie czekają w kolejce, lektor czyta szybciej i wraca do zwykłego tempa, kiedy kolejka się rozładuje.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="ograniczenia">
+    <div class="container split">
+      <div class="section-head">
+        <h2 id="ograniczenia">Ograniczenia</h2>
+      </div>
+      <div class="prose">
+        <ul>
+          <li>Ten sam dialog bywa przeczytany dwa razy, szczególnie gdy napis na moment zniknie z obrazu. Przy bardzo szybkich dialogach część kwestii może wypaść z kolejki (<a href="https://github.com/DevLukaszNowak/NarratorVerse/issues/4">zgłoszenie #4</a>).</li>
+          <li>Muzyka i efekty czasem zakłócają rozpoznawanie mowy. Eksperymentalny lektor dwugłosowy może przypisać niewłaściwy głos (<a href="https://github.com/DevLukaszNowak/NarratorVerse/issues/3">zgłoszenie #3</a>).</li>
+          <li>Przyciszanie działa z PipeWire i interfejsem PulseAudio, a Chatterbox potrzebuje zgodnego sterownika karty graficznej.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container site-footer-inner">
+    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Modele, głosy i zależności mają własne licencje.</p>
+    <ul>
+      <li><a href="projekt.html">Projekt i licencje</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse">Kod źródłowy</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse/issues">Zgłoś problem</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

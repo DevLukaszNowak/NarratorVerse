@@ -1,6 +1,6 @@
 {
   "name": "narratorverse",
-  "version": "0.3.0-beta",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {"dev": "vite --host 127.0.0.1", "check": "svelte-check --tsconfig ./tsconfig.json", "build": "vite build", "tauri": "tauri"},

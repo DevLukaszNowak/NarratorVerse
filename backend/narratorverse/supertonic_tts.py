@@ -99,6 +99,24 @@ def _validate_style(data):
         raise ValueError('Wybierz poprawny JSON ze stylem Supertonic 3, np. M5-02.') from error
 
 
+def _voice_metadata(path):
+    result = {'language': 'pl'}
+    if path is None:
+        return result
+    try:
+        with path.open('rb') as file:
+            data = file.read(MAX_STYLE_BYTES + 1)
+        style = json.loads(data) if len(data) <= MAX_STYLE_BYTES else None
+        if isinstance(style, dict):
+            metadata = style.get('metadata')
+            gender = style.get('gender') or (metadata.get('gender') if isinstance(metadata, dict) else None)
+            if isinstance(gender, str) and gender.strip():
+                result['gender'] = gender
+    except (OSError, ValueError, RecursionError):
+        pass
+    return result
+
+
 class SupertonicTtsProvider:
     provider_id = SUPERTONIC_ID
     default_voice_id = VOICE_ID
@@ -153,22 +171,28 @@ class SupertonicTtsProvider:
     @property
     def voice_choices(self):
         ready = self.runtime_available() and self.model_present()
+        default_style = self._style_path(VOICE_ID)
         choices = [{'voice_id': VOICE_ID, 'name': VOICE_ID, 'custom': False,
-                    'installed': ready and self.style_available}]
+                    'installed': ready and default_style is not None, **_voice_metadata(default_style)}]
         for entry in sorted(self.custom_dir.glob('supertonic-*')):
-            if not CUSTOM_ID.fullmatch(entry.name) or not (entry / 'style.json').is_file():
+            style = entry / 'style.json'
+            if not CUSTOM_ID.fullmatch(entry.name) or not style.is_file():
                 continue
             try:
                 name = (entry / 'name').read_text(encoding='utf-8')
             except (OSError, UnicodeError):
                 continue
-            choices.append({'voice_id': entry.name, 'name': name, 'custom': True, 'installed': ready})
+            choices.append({'voice_id': entry.name, 'name': name, 'custom': True, 'installed': ready,
+                            **_voice_metadata(style)})
         return choices
 
     def import_style(self, source, cancelled=None):
         source = Path(source)
         with source.open('rb') as file:
             data = file.read(MAX_STYLE_BYTES + 1)
+        return self.install_style(data, source.stem, cancelled)
+
+    def install_style(self, data, name, cancelled=None, *, replace_name=False):
         if len(data) > MAX_STYLE_BYTES:
             raise ValueError('Plik stylu Supertonic 3 może mieć najwyżej 1 MB.')
         digest = hashlib.sha256(data).hexdigest()
@@ -183,12 +207,14 @@ class SupertonicTtsProvider:
                 staged = Path(staging) / voice_id
                 staged.mkdir()
                 (staged / 'style.json').write_bytes(data)
-                (staged / 'name').write_text(source.stem, encoding='utf-8')
+                (staged / 'name').write_text(name, encoding='utf-8')
                 with self._state:
                     if cancelled is not None and cancelled.is_set():
                         return None
                     if not destination.exists():
                         staged.rename(destination)
+                    elif replace_name:
+                        (staged / 'name').replace(destination / 'name')
             return voice_id
         if cancelled is not None and cancelled.is_set():
             return None
@@ -208,8 +234,10 @@ class SupertonicTtsProvider:
     def remove_custom_voice(self, voice_id):
         if not CUSTOM_ID.fullmatch(voice_id):
             raise ValueError('Można usunąć tylko zaimportowany głos Supertonic 3.')
-        self.cancel()
-        shutil.rmtree(self.custom_dir / voice_id)
+        with self._serial:
+            shutil.rmtree(self.custom_dir / voice_id)
+            if self._process_voice == voice_id:
+                self.cancel()
 
     def require_component(self, voice_id):
         if voice_id != VOICE_ID and not CUSTOM_ID.fullmatch(voice_id):

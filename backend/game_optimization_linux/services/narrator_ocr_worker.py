@@ -36,8 +36,8 @@ class TesseractApiEngine:
 
     def __init__(self, model_path: Path, language: str) -> None:
         model = Path(model_path).resolve()
-        expected_name = "pol.traineddata" if language == "pol" else "eng.traineddata"
-        if language not in {"eng", "pol"} or model.name != expected_name:
+        expected_name = f"{language}.traineddata"
+        if language not in {"eng", "pol", "spa"} or model.name != expected_name:
             raise ValueError("The OCR worker received an invalid language model")
         if not model.is_file():
             raise RuntimeError("The verified OCR model is missing")
@@ -196,7 +196,7 @@ def _write_response(payload: dict[str, Any]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--model", required=True)
-    parser.add_argument("--language", choices=("eng", "pol"), required=True)
+    parser.add_argument("--language", choices=("eng", "pol", "spa"), required=True)
     values = parser.parse_args(argv)
     try:
         started = time.monotonic()

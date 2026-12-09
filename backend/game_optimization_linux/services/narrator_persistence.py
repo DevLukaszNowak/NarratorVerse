@@ -283,7 +283,9 @@ class TranslationCache:
         target_language: str = "pl",
     ) -> None:
         phrase = normalize_cache_phrase(text)
-        translation = " ".join(str(translated_text).split())
+        translation = "\n".join(
+            " ".join(line.split()) for line in str(translated_text).splitlines() if line.strip()
+        )
         if not phrase or not translation:
             raise ValueError("source and translated phrases must not be empty")
         now = datetime.now(UTC).isoformat()

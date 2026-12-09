@@ -7,10 +7,25 @@ import sys
 from threading import Lock, Thread
 
 from game_optimization_linux import config
-from .asr_assets import ASR_MODEL_ID, ASR_RUNTIME_ID, verified_asr_component
+from .asr_assets import (ASR_ENGINE_MODELS, ASR_ENGINE_NAMES, ASR_RUNTIME_ID, ASR_VOICE_MODEL_ID,
+                         asr_component_problem, verified_asr_component)
 
 MAX_LINE = 256 * 1024
 WORKER = Path(__file__).with_name('asr_worker.py').resolve()
+ASR_SOURCE_LANGUAGES = ('en', 'es')
+ASR_ENGINES = tuple(ASR_ENGINE_MODELS)
+
+
+def asr_source_language(value):
+    if value not in ASR_SOURCE_LANGUAGES:
+        raise ValueError('Wybierz język mowy: angielski lub hiszpański.')
+    return value
+
+
+def asr_engine(value):
+    if value not in ASR_ENGINES:
+        raise ValueError('Wybierz model rozpoznawania: Whisper Small lub Parakeet v3.')
+    return value
 
 
 def is_own_stream(stream, own_pids):
@@ -67,31 +82,64 @@ def legacy_asr_requested():
     return _legacy_paths() is not None
 
 
-def worker_command(*arguments):
+def worker_command(*arguments, engine='whisper'):
+    engine = asr_engine(engine)
     if legacy := _legacy_paths():
+        if engine != 'whisper':
+            raise RuntimeError('Parakeet v3 działa tylko z modelem zainstalowanym w Komponentach.')
         return _legacy_command(*legacy, *arguments)
     if '--list' in arguments:
         return _local_command(*arguments)
     root = config.NARRATOR_COMPONENTS_DIR
+    model = ASR_ENGINE_MODELS[engine]
     if not verified_asr_component(root, ASR_RUNTIME_ID):
-        raise RuntimeError('Zainstaluj lub napraw środowisko ASR w Komponentach.')
-    if not verified_asr_component(root, ASR_MODEL_ID):
-        raise RuntimeError('Zainstaluj lub napraw model Whisper small w Komponentach.')
+        raise RuntimeError('Zainstaluj lub napraw wspólne środowisko ASR w Komponentach.')
+    if not verified_asr_component(root, model):
+        raise RuntimeError(f'Zainstaluj lub napraw model {ASR_ENGINE_NAMES[engine]} w Komponentach.')
     return _local_command('--runtime', str(root / ASR_RUNTIME_ID),
-                          '--model', str(root / ASR_MODEL_ID), *arguments)
+                          '--model', str(root / model), '--engine', engine, *arguments)
 
 
-def asr_runtime_available():
+PROBE_TIMEOUT_S = 60
+_passed_probe = {}
+
+
+def asr_runtime_status():
+    """(available, reason). A passed probe is remembered until the installed runtime changes."""
     root = config.NARRATOR_COMPONENTS_DIR
-    if not verified_asr_component(root, ASR_RUNTIME_ID):
-        return False
+    if problem := asr_component_problem(root, ASR_RUNTIME_ID):
+        return False, problem
+    try:
+        manifest = (root / ASR_RUNTIME_ID / 'component.json').stat()
+    except OSError:
+        return False, 'Komponent nie jest zainstalowany.'
+    key = (str(root), manifest.st_ino, manifest.st_mtime_ns, manifest.st_size)
+    if _passed_probe.get(str(root)) == key:
+        return True, ''
     try:
         result = subprocess.run(_local_command('--runtime', str(root / ASR_RUNTIME_ID), '--probe'),
                                 env=worker_environment(), capture_output=True, text=True,
-                                timeout=15, check=False)
-        return result.returncode == 0 and json.loads(result.stdout) == {'ready': True}
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return False
+                                timeout=PROBE_TIMEOUT_S, check=False)
+    except subprocess.TimeoutExpired:
+        return False, (f'Próbne uruchomienie środowiska nie skończyło się w {PROBE_TIMEOUT_S} s. '
+                       'Kliknij Odśwież, aby sprawdzić ponownie.')
+    except (OSError, subprocess.SubprocessError) as error:
+        return False, f'Nie można uruchomić próby środowiska: {error}'
+    try:
+        answer = json.loads((result.stdout.strip().splitlines() or [''])[-1])
+    except ValueError:
+        answer = {}
+    if result.returncode == 0 and answer == {'ready': True}:
+        _passed_probe[str(root)] = key
+        return True, ''
+    detail = answer.get('error') if isinstance(answer, dict) else None
+    detail = detail or (result.stderr.strip().splitlines() or [f'kod wyjścia {result.returncode}'])[-1]
+    print(f'NarratorVerse ASR: próba środowiska nie powiodła się: {detail}', file=sys.stderr, flush=True)
+    return False, f'Pliki są poprawne, ale środowisko nie uruchomiło się: {detail[:300]}'
+
+
+def asr_runtime_available():
+    return asr_runtime_status()[0]
 
 
 def list_applications():
@@ -111,12 +159,18 @@ class AsrProcess:
         self.process = None
         self.lock = Lock()
 
-    def start(self, selection, preset, callback):
+    def start(self, selection, preset, callback, *, language='en', voice_selection=False, engine='whisper'):
+        language = asr_source_language(language)
+        engine = asr_engine(engine)
         with self.lock:
             if self.process is not None:
                 raise RuntimeError('Poprzedni proces ASR nie został zamknięty')
             arguments=('--diagnostics',) if os.environ.get('NARRATORVERSE_ASR_DIAGNOSTICS')=='1' else ()
-            process = subprocess.Popen(worker_command('--preset', preset, *arguments),
+            root = config.NARRATOR_COMPONENTS_DIR
+            if voice_selection and verified_asr_component(root, ASR_VOICE_MODEL_ID):
+                arguments += ('--voice-model', str(root / ASR_VOICE_MODEL_ID))
+            process = subprocess.Popen(worker_command('--preset', preset, '--language', language, *arguments,
+                                                      engine=engine),
                 env=worker_environment(legacy=legacy_asr_requested()), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, text=True, encoding='utf-8', bufsize=1)
             self.process = process

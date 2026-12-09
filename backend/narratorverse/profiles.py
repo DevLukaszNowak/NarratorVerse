@@ -8,10 +8,12 @@ from game_optimization_linux.models.narrator import NarratorGameSettings
 from game_optimization_linux.services.narrator_persistence import _atomic_json_write
 from .audio_balance import validate_target
 from .asr_segments import PRESETS
+from .asr_voices import voice_options
+from .asr_process import asr_engine, asr_source_language
 
 
-ASR_VOICE_FIELDS = ('tts_provider_id', 'voice_id', 'chatterbox_voice_id', 'supertonic_voice_id',
-                    'speech_rate', 'adaptive_speech_rate', 'adaptive_max_boost', 'volume',
+ASR_VOICE_FIELDS = ('tts_provider_id', 'voice_id', 'chatterbox_voice_id', 'supertonic_voice_id', 'pocket_voice_id',
+                    'speech_rate', 'adaptive_speech_rate', 'adaptive_max_boost', 'shorten_repetitions', 'volume',
                     'noise_scale', 'noise_w_scale', 'translation_profile_id')
 
 
@@ -22,7 +24,11 @@ def asr_options(game_key, values):
     enabled = values.get('tts_enabled', True)
     if preset not in PRESETS or type(enabled) is not bool:
         raise ValueError('Sprawdź ustawienia rozpoznawania i czytania.')
-    return {key: getattr(settings, key) for key in ASR_VOICE_FIELDS} | {'preset': preset, 'tts_enabled': enabled}
+    return {key: getattr(settings, key) for key in ASR_VOICE_FIELDS} | {
+        'preset': preset, 'tts_enabled': enabled,
+        'source_language': asr_source_language(values.get('source_language', 'en')),
+        'asr_engine': asr_engine(values.get('asr_engine', 'whisper')),
+        'dual_voice': voice_options(values.get('dual_voice', {}))}
 
 class Profiles:
     def __init__(self, path=CONFIG_DIR / 'profiles.json'):
@@ -32,6 +38,12 @@ class Profiles:
             if self.data.get('version') != 1:
                 raise ValueError('Unsupported profile schema')
             migrated = False
+            if self.data.get('chatterbox_device', 'gpu') != 'gpu':
+                self.data['chatterbox_device'] = 'gpu'
+                migrated = True
+            if self.data.get('chatterbox_performance') == 'economy':
+                self.data['chatterbox_performance'] = 'economy-fast'
+                migrated = True
             for profile in self.data.get('profiles', []):
                 settings = profile.get('settings', {})
                 if settings.get('tts_provider_id') == 'f5-polish-multi3-v2':
@@ -126,7 +138,7 @@ class Profiles:
 
     def reset(self, section):
         defaults = replace(NarratorGameSettings.default(self.selected()['id']), enabled=True).to_dict()
-        fields = {'recognition': ('ocr_provider_id','capture_sampling_hz','visual_change_threshold','stabilization_ms','ocr_min_confidence','duplicate_cooldown_ms'), 'voice': ('tts_provider_id','f5_voice_id','chatterbox_voice_id','supertonic_voice_id','voice_id','speech_rate','adaptive_speech_rate','adaptive_max_boost','volume','noise_scale','noise_w_scale','read_speaker_names','translation_profile_id','subtitle_language_mode'), 'audio': ('audio_balance_enabled','audio_balance_target','audio_balance_db','normalize_narrator'), 'region': ('subtitle_region',)}
+        fields = {'recognition': ('ocr_provider_id','capture_sampling_hz','visual_change_threshold','stabilization_ms','ocr_min_confidence','duplicate_cooldown_ms','repeat_guard_enabled','repeat_guard_ms'), 'voice': ('tts_provider_id','f5_voice_id','chatterbox_voice_id','supertonic_voice_id', 'pocket_voice_id','voice_id','speech_rate','adaptive_speech_rate','adaptive_max_boost','shorten_repetitions','volume','noise_scale','noise_w_scale','read_speaker_names','translation_profile_id','subtitle_language_mode'), 'audio': ('audio_balance_enabled','audio_balance_target','audio_balance_db','normalize_narrator'), 'region': ('subtitle_region',)}
         if section == 'profile':
             self.update(defaults, ocr_mode='automatic')
         elif section in fields:

@@ -60,7 +60,7 @@ impl Bridge {
         Ok(Self {child: Mutex::new(Some(child)), input: Mutex::new(input), pending, next: AtomicU64::new(1), pgid})
     }
     fn call(&self, method: String, params: Value) -> Result<Value, String> {
-        const ALLOWED: &[&str] = &["status","profile_create","profile_select","profile_rename","profile_delete","settings","ocr_options","reset","start","change_source","read","pause","stop","preview","region","components_refresh","component_cancel","component","voice_import","voice_remove","voice_preview","voice_preview_stop","quick_settings","quick_read","quick_stop","audio_targets","asr_sources","asr_start","asr_stop","asr_tts","asr_settings"];
+        const ALLOWED: &[&str] = &["status","profile_create","profile_select","profile_rename","profile_delete","settings","ocr_options","reset","start","change_source","read","pause","stop","preview","region","components_refresh","component_cancel","component","voice_import","voice_remove","voice_clone_start","voice_clone_cancel","voice_clone_export","chatterbox_performance","chatterbox_device","voice_preview","voice_preview_stop","quick_settings","quick_read","quick_stop","audio_targets","asr_sources","asr_start","asr_stop","asr_tts","asr_settings"];
         if !ALLOWED.contains(&method.as_str()) { return Err("Unsupported method".into()); }
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = std::sync::mpsc::channel();

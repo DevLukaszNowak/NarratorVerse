@@ -8,7 +8,7 @@
   <developer id="io.github.devvoidpl"><name>DevVoidPL</name></developer>
   <description>
     <p>NarratorVerse czyta po polsku napisy z wybranego obszaru okna lub ekranu.
-    Angielskie napisy tłumaczy lokalnie. Tryb Lektor z dźwięku gry rozpoznaje
+    Angielskie i hiszpańskie napisy tłumaczy lokalnie. Tryb Lektor z dźwięku gry rozpoznaje
     mowę z wybranego strumienia audio, także w grach bez napisów.</p>
     <p>Do wyboru są Piper z głosem Voidek, Supertonic 3 CPU i eksperymentalny
     Chatterbox Vulkan. Każdy tryb ma własne ustawienia głosu i tempa. Lektor
@@ -21,6 +21,9 @@
   <provides><binary>narratorverse</binary></provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-09">
+      <description><p>Nowy układ zakładek, tłumaczenie z hiszpańskiego i wybór między Whisper Small a Parakeet v3 w trybie ASR.</p></description>
+    </release>
     <release version="0.3.0-beta" date="2026-11-26" type="development">
       <description><p>Lektor z dźwięku gry, Supertonic 3 CPU i Chatterbox Vulkan. Poprawiono przyciszanie gry i dodano regulację adaptacyjnego tempa.</p></description>
     </release>

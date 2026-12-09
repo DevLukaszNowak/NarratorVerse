@@ -1,0 +1,48 @@
+name: Publikacja strony NarratorVerse
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  przygotowanie:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Pobierz źródła
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Sprawdź pliki strony
+        run: |
+          test -f site/index.html
+          test -f site/instrukcja.html
+          test -f site/pobieranie.html
+          test -f site/projekt.html
+          test -f site/porownanie.html
+          test -f site/assets/porownanie.css
+          test -f site/assets/site.css
+      - name: Przygotuj pliki strony
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  publikacja:
+    needs: przygotowanie
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.wdrozenie.outputs.page_url }}
+    steps:
+      - name: Opublikuj w GitHub Pages
+        id: wdrozenie
+        uses: actions/deploy-pages@v4

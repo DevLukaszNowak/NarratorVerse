@@ -106,7 +106,10 @@ class CustomVoiceLanguageError(CustomVoiceError):
 
 def validate_piper_voice_config(config_path: Path) -> str:
     """Validate a Piper ``.onnx.json`` file and return its language code."""
+    return piper_voice_metadata(config_path)[0]
 
+
+def piper_voice_metadata(config_path: Path) -> tuple[str, str | None]:
     try:
         values = json.loads(Path(config_path).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as error:
@@ -149,7 +152,9 @@ def validate_piper_voice_config(config_path: Path) -> str:
         )
     language = values.get("language")
     code = str(language.get("code", "")) if isinstance(language, dict) else ""
-    return code or espeak_voice
+    metadata = values.get("metadata")
+    gender = values.get("gender") or (metadata.get("gender") if isinstance(metadata, dict) else None)
+    return code or espeak_voice, gender if isinstance(gender, str) else None
 
 
 def _is_polish(language: str) -> bool:

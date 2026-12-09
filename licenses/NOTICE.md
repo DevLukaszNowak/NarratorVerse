@@ -41,6 +41,10 @@ is described in `PROVENANCE.txt` beside it. The style and the model are subject
 to the OpenRAIL-M license in `Supertonic3-OpenRAIL-M.txt`, including its use
 restrictions. The license is not changed by the MIT license of this repository.
 
+The optional voice matching component downloads its CPU runtime, speaker
+encoder and additional presets separately. See `Supertonic3-Voice-Match-NOTICE.md`
+for the worker's origin and the licenses for this component.
+
 ## Chatterbox Multilingual V3
 
 The experimental Vulkan engine bundles a chatterbox.cpp command-line build,
@@ -65,6 +69,17 @@ Speech recognition uses Faster Whisper with `Systran/faster-whisper-small`,
 revision `536b0662742c02347bc0e980a01041f333bce120`. The Python runtime and the
 model are downloaded through the Components panel and are not part of the bundle. The
 Whisper MIT license is kept in `Whisper-LICENSE.txt`.
+
+The optional Parakeet v3 recognizer uses NVIDIA Parakeet TDT 0.6B v3
+(`nvidia/parakeet-tdt-0.6b-v3`), licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). NarratorVerse downloads the ONNX
+export with INT8 encoder and decoder from `istupakov/parakeet-tdt-0.6b-v3-onnx`,
+revision `8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce`. The ONNX conversion and
+quantization were made by istupakov. NarratorVerse does not change the files. The
+model is downloaded through the Components panel and is not part of the bundle.
+
+The optional ASR voice selection component downloads two ONNX models. See
+`ASR-Dual-Voice-NOTICE.md` for model sources and attribution.
 
 ## Runtime snapshot
 

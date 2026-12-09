@@ -30,7 +30,7 @@ def pair_from_uris(uris):
     return model, configs[0]
 
 
-async def choose_files(cancelled=None, *, title=None, filters=None, multiple=True):
+async def choose_files(cancelled=None, *, title=None, filters=None, multiple=True, save_as=None):
     bus = await MessageBus().connect()
     token = 'narratorverse_' + uuid4().hex
     handle = '/org/freedesktop/portal/desktop/request/' + bus.unique_name[1:].replace('.', '_') + '/' + token
@@ -43,7 +43,13 @@ async def choose_files(cancelled=None, *, title=None, filters=None, multiple=Tru
     match = "type='signal',interface='org.freedesktop.portal.Request',member='Response'"
     await bus.call(Message(destination='org.freedesktop.DBus', path='/org/freedesktop/DBus', interface='org.freedesktop.DBus', member='AddMatch', signature='s', body=[match]))
     try:
-        reply = await bus.call(Message(destination='org.freedesktop.portal.Desktop', path='/org/freedesktop/portal/desktop', interface='org.freedesktop.portal.FileChooser', member='OpenFile', signature='ssa{sv}', body=['', title or 'Importuj głos — wybierz .onnx i .onnx.json', {'handle_token': Variant('s', token), 'multiple': Variant('b', multiple), 'filters': Variant('a(sa(us))', filters or [['Głos Piper', [[0, '*.onnx'], [0, '*.onnx.json']]]])}]))
+        options = {'handle_token': Variant('s', token),
+                   'filters': Variant('a(sa(us))', filters or [['Głos Piper', [[0, '*.onnx'], [0, '*.onnx.json']]]])}
+        if save_as is None:
+            options['multiple'] = Variant('b', multiple)
+        else:
+            options['current_name'] = Variant('s', save_as)
+        reply = await bus.call(Message(destination='org.freedesktop.portal.Desktop', path='/org/freedesktop/portal/desktop', interface='org.freedesktop.portal.FileChooser', member='OpenFile' if save_as is None else 'SaveFile', signature='ssa{sv}', body=['', title or 'Importuj głos — wybierz .onnx i .onnx.json', options]))
         if reply.message_type == MessageType.ERROR: raise RuntimeError('Nie można otworzyć systemowego wyboru plików: ' + str(reply.body))
         handle = reply.body[0]
         deadline = asyncio.get_running_loop().time() + 300
@@ -88,6 +94,13 @@ def import_from_chooser(tts, cancelled=None):
         return tts.import_custom_voice(destination).voice_id
 
 
+def import_pocket_from_chooser(tts, cancelled=None, *, name):
+    uris = asyncio.run(choose_files(cancelled, title='Importuj próbkę głosu Pocket TTS',
+                                    filters=[['Plik WAV', [[0, '*.wav'], [0, '*.WAV']]]], multiple=False))
+    if uris and (cancelled is None or not cancelled.is_set()):
+        return tts.import_reference(local_file_path(uris[0]), cancelled, name=name)
+
+
 def import_supertonic_from_chooser(tts, cancelled=None):
     uris = asyncio.run(choose_files(cancelled, title='Importuj styl głosu Supertonic 3',
                                    filters=[['Styl głosu', [[0, '*.json']]]], multiple=False))
@@ -95,8 +108,27 @@ def import_supertonic_from_chooser(tts, cancelled=None):
         return tts.import_style(local_file_path(uris[0]), cancelled)
 
 
-def import_chatterbox_from_chooser(tts, cancelled=None):
+def import_chatterbox_from_chooser(tts, cancelled=None, *, name):
     uris = asyncio.run(choose_files(cancelled, title='Importuj próbkę głosu Chatterbox',
                                    filters=[['Plik WAV', [[0, '*.wav'], [0, '*.WAV']]]], multiple=False))
     if uris and (cancelled is None or not cancelled.is_set()):
-        return tts.import_reference(local_file_path(uris[0]), cancelled)
+        return tts.import_reference(local_file_path(uris[0]), cancelled, name=name)
+
+
+def choose_reference_wav(cancelled):
+    uris = asyncio.run(choose_files(cancelled, title='Wybierz próbkę głosu dla Supertonic 3',
+                                   filters=[['Plik WAV', [[0, '*.wav'], [0, '*.WAV']]]], multiple=False))
+    if uris and not cancelled.is_set():
+        return local_file_path(uris[0])
+
+
+def export_supertonic_style(source, name, cancelled):
+    data = source.read_bytes()
+    filename = name.replace('/', '_').replace('\\', '_')
+    uris = asyncio.run(choose_files(cancelled, title='Zapisz profil Supertonic 3',
+                                   filters=[['Profil głosu JSON', [[0, '*.json']]]],
+                                   save_as=f'{filename}.json'))
+    if not uris or cancelled.is_set():
+        return False
+    local_file_path(uris[0]).write_bytes(data)
+    return True
