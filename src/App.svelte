@@ -481,7 +481,7 @@
    </section>
   {:else if tab==='voices'}
    <section class="screen voices-screen" aria-labelledby="voices-heading">
-    <header class="page-head"><div><h1 id="voices-heading">Głosy</h1><p class="hint">Odsłuch, import i przygotowanie własnych głosów.</p></div></header>
+    <header class="page-head"><div><h1 id="voices-heading">Głosy</h1></div></header>
     <VoiceLibrary {engines} locked={busy||voiceOptionsBlocked||!!session?.voice_job} previewing={!!session?.voice_preview_job} selectedEngine={voiceEngine}
      {openComponent} {importVoice} {removeVoice} preview={previewLibraryVoice} stopPreview={stopVoicePreview} {openVoiceMatch} {openPerformance}/>
    </section>

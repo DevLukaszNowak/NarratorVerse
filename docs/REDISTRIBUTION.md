@@ -1,15 +1,8 @@
 # Redystrybucja pakietu
 
-## Kandydat 0.4.0 z Pocket
+## Pakiet 0.4.0
 
-Sprawdzona rewizja Flatpaka to `3162bdf5…`. Plik o SHA-256 `29c15a1e…` ma 2 464 118 560 bajtów. Limit załącznika GitHub Releases to mniej niż 2 GiB. [Limity GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas)
-
-- PySide6 Addons 6.11.1 zawiera m.in. Qt Graphs, Virtual Keyboard, HTTP Server i Quick 3D z oferty GPLv3, a także Qt WebEngine z Chromium na odrębnych warunkach. Dołączone koła nie zapewniają kompletnego zestawu wymaganych licencji ani udokumentowanego dostępu do źródeł odpowiadających tym buildom. Aplikacja używa QtCore, QtGui i QtMultimedia. Usunięcie nieużywanych modułów wymaga ponownego zbudowania i sprawdzenia paczki. [Licencje Qt](https://doc.qt.io/qt-6.11/licensing.html) · [Qt WebEngine](https://doc.qt.io/qt-6.11/qtwebengine-licensing.html)
-- W kołach PyTorch, SentencePiece i CTranslate2 są oddzielne pliki `libgomp`, a w środowisku Pocket także `libgfortran`. Obowiązek dostarczenia odpowiadających źródeł samodzielnych bibliotek GCC wymaga ustalenia pochodzenia tych kopii lub przebudowy ze składnikami z GNOME Platform. PySide6 i OpenCV zawierają także osobne buildy FFmpeg (7.1.3 i 8.1.1). [GCC Runtime Library Exception](https://www.gnu.org/licenses/gcc-exception-3.1-faq.html) · [FFmpeg](https://www.ffmpeg.org/legal.html)
-- Piper 1.7.0 zachowuje tekst GPL. Porównanie Build ID `espeakbridge.so` wiąże go z oficjalnym wheelem Pipera. Źródła Pipera i przypięty eSpeak NG trzeba udostępnić z instrukcją dla odbiorcy paczki. Tekst MIT dla CTranslate2 4.8.1 dodano do przygotowywanego drzewa. [Piper 1.7.0](https://pypi.org/project/piper-tts/1.7.0/#files) · [eSpeak NG](https://github.com/espeak-ng/espeak-ng/commit/724808c) · [GPLv3 §6](https://www.gnu.org/licenses/gpl-3.0.html#section6)
-- Pocket Polish 6L i wbudowany stan głosu zachowują atrybucję modelu i próbki CML-TTS. [Pocket i CML-TTS](../licenses/Pocket-Polish-6L-NOTICE.md)
-
-Konfiguracja nowego stagingu pozostawia modele OCR i ASR do pobrania w aplikacji. Gotowy plik wymaga ponownego eksportu i sprawdzenia po domknięciu redystrybucji runtime.
+Qt/PySide6, biblioteki GCC, FFmpeg i Piper mają osobne warunki dystrybucji. Przed rozpowszechnianiem plików binarnych trzeba zapewnić licencje i dostęp do źródeł odpowiadających tym plikom. Pocket Polish 6L i głos domyślny mają osobne informacje o pochodzeniu. [Qt](https://doc.qt.io/qt-6.11/licensing.html) · [GCC](https://www.gnu.org/licenses/gcc-exception-3.1-faq.html) · [FFmpeg](https://www.ffmpeg.org/legal.html) · [Pocket i CML-TTS](../licenses/Pocket-Polish-6L-NOTICE.md)
 
 ## Pakiet 0.3.0-beta
 

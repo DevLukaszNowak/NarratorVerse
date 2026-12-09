@@ -1,4 +1,4 @@
-name: Publikacja strony NarratorVerse
+name: GitHub Pages
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  przygotowanie:
+  build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -33,8 +33,8 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
-  publikacja:
-    needs: przygotowanie
+  deploy:
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write

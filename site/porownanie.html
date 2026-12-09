@@ -47,7 +47,6 @@
         <li><a href="#tts">Synteza mowy (TTS)</a></li>
         <li><a href="#ocr">Odczyt napisów (OCR)</a></li>
         <li><a href="#asr">Rozpoznawanie mowy (ASR)</a></li>
-        <li><a href="#do-zmierzenia">Do zmierzenia</a></li>
       </ul>
     </nav>
     <article class="page-content">
@@ -186,12 +185,6 @@
       </figure>
       <p>Whisper Small INT8 (SYSTRAN <code>536b066</code>, CTranslate2 4.9.0) używał beam 5. NVIDIA Parakeet TDT 0.6B v3 INT8 (eksport ONNX <code>8f23f0c</code>, ONNX Runtime 1.32.0) dekodował w trybie greedy. Każdy model dostał cztery wątki na 2 vCPU. Pomiar służył sprawdzeniu obu modeli na identycznych fragmentach.</p>
 
-      <h2 id="do-zmierzenia">Do zmierzenia na komputerze z grą</h2>
-      <ul>
-        <li><strong>TTS</strong> Porównać Pipera, Supertonic 3 i Chatterboxa na tym samym tekście. Zmierzyć pierwszy PCM i pełną syntezę. Dla Chatterboxa zapisać osobno czasy trybów Szybkość i Jakość oraz model karty i sterownik.</li>
-        <li><strong>OCR</strong> Podać obu silnikom te same klatki z gry. Zmierzyć czas samego rozpoznawania, czas do pierwszego PCM oraz policzyć pominięte i powtórzone napisy.</li>
-        <li><strong>ASR</strong> Przepuścić ten sam klip z grą przez PipeWire, z identycznym podziałem mowy i lektorem. Zmierzyć czas do transkrypcji i do pierwszego PCM. Podać kompletność odczytów i liczbę zatrzymań kolejki.</li>
-      </ul>
       <p>Dane na wykresach zebrano 5–7 grudnia 2026 r. Pomiar głosu domyślnego wykonano 9 grudnia.</p>
     </article>
   </div>
