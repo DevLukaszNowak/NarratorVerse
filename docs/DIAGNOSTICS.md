@@ -21,6 +21,6 @@ Dodatkowe przełączniki działają tylko razem ze śladem:
 - `NARRATORVERSE_OCR_WAV=1` zapisuje obok pliku JSONL nagrania WAV mowy odtworzonej w trybie napisów.
 - `NARRATORVERSE_ASR_DIAGNOSTICS=1` dodaje zdarzenia z rozpoznawania mowy w lektorze z dźwięku gry.
 
-## Runtime tłumaczenia QuickMT
+## QuickMT
 
-`python3 -m narratorverse.quickmt_runtime` sprawdza natywne zależności eksperymentalnego QuickMT. Oba narzędzia wymagają przygotowanego środowiska Python. Pomiar samego tłumaczenia nie obejmuje OCR, przechwytywania ani opóźnienia wyjścia audio.
+`python3 -m narratorverse.quickmt_runtime` sprawdza zależności QuickMT.

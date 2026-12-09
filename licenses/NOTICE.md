@@ -106,4 +106,4 @@ Before binary distribution, decide and document the supported source-delivery
 method for each applicable GPL/LGPL/MPL component and assess whether the actual
 Piper integration forms a combined work. No automatic relicensing of the
 application, nor a blanket MIT-only binary distribution claim, is made here.
-See `docs/REDISTRIBUTION.md` for the evidence and unresolved actions.
+The [redistribution notes](../docs/REDISTRIBUTION.md) list the binary dependencies and source requirements.
