@@ -1,109 +1,120 @@
-# NarratorVerse — provenance and packaging limits
+# Third-party notices
 
-The Python Narrator models and services originate from DevVoidPL's GameOpti,
-publication commit `df300c23e8a0a45a43fb136d75093f5b5e80e1a1`. The MIT license
-and copyright notice are preserved in `LICENSE`. RapidOCR attribution in the
-adapter is preserved in the original source files.
+NarratorVerse is released under the MIT license (`LICENSE`), except VerseTTS. Parts of
+the narrator services come from DevVoidPL's GameOpti and keep the same license. VerseTTS
+and everything listed below have their own terms.
 
-The application also uses Tauri, Svelte, Qt for Python/PySide6, Tesseract,
-Leptonica, GStreamer, RapidOCR, ONNX Runtime, CTranslate2, SentencePiece,
-sacremoses, Piper, Supertonic and chatterbox.cpp with ggml. Their licenses are separate
-from the application license. Python distribution metadata and supplied license
-files are retained in the local runtime. Model manifests preserve component
-attribution and artifact/runtime license IDs.
+## In the package
 
-Publishing this source tree is not redistribution approval for the copied runtime.
-The tree contains application sources, manifests and license texts, not the
-third-party wheels, native libraries or model weights. The SentencePiece
-Apache-2.0 license and upstream NOTICE (including its copyright/contact) are
-preserved.
+| Part | License |
+|---|---|
+| Qt 6.11.1 and PySide6 (QtCore, QtGui, QtNetwork, QtMultimedia, QtDBus, QtConcurrent) | LGPL-3.0-only, texts and source links in `Qt-6.11.1` |
+| ICU 73.2 | Unicode License |
+| ONNX Runtime 1.28.0 | MIT, `ThirdPartyNotices.txt` in the package |
+| CTranslate2 4.8.1 | MIT, `CTranslate2-4.8.1-LICENSE.txt` |
+| OpenCV 5.0.0 | Apache-2.0, bundled libraries in `OpenCV-5.0.0` |
+| NumPy, Pillow, SentencePiece, sacremoses, subword-nmt, regex, OmegaConf, PyYAML, requests | licenses kept with each Python package |
+| Shapely 2.2.0 | BSD-3-Clause |
+| GEOS 3.14.1, part of Shapely | LGPL-2.1-or-later, source: https://download.osgeo.org/geos/geos-3.14.1.tar.bz2 |
+| certifi, tqdm | MPL-2.0 |
+| RapidOCR 3.10.0 (library, without models) | Apache-2.0 |
+| Tesseract 5.5.2, tessdata_fast (Polish, English), FlatBuffers | Apache-2.0, text in `sentencepiece-LICENSE.txt` |
+| Leptonica 1.86.0 | BSD-2-Clause, `Leptonica-1.86.0-LICENSE.txt` |
+| OPUS-MT English to Polish 1.9, Jörg Tiedemann and Santhosh Thottingal, packaged by Argos Open Tech | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Stanza English tokenizer in the same translation package, Stanford NLP Group, trained on Universal Dependencies English EWT | Apache-2.0 |
+| Svelte, Tauri API | `Interface-dependencies.txt` |
+| Tauri and other Rust packages | `Rust-dependencies.txt` |
 
-## Voidek
+The `_ext` module of CTranslate2 had about 60 MB of empty padding between its segments
+removed. Its code is unchanged. Unused modules were left out of the Python packages.
 
-Voidek is **not covered by MIT**. On October 31, 2026, its owner explicitly
-authorized including the voice in NarratorVerse in the project conversation.
-`VOIDEK-LICENSE.md` preserves the original notice and records this additional,
-project-specific permission to redistribute the unmodified model with NarratorVerse.
-The package builder includes `tts.voidek`; custom voices and all user
-configuration/cache remain excluded. This permission does not relicense the
-model or cover other third-party dependencies.
+## VerseTTS
 
-## Supertonic 3
+The code in `verse` and the VerseTTS voice and prosody models, also those in the add-on for
+creating voices, are Copyright (c) 2026 DevVoidPL and licensed under the PolyForm Strict
+License 1.0.0, text in `verse/LICENSE.md`.
 
-The Flatpak bundles the `supertonic` 1.3.1 Python runtime with ONNX Runtime and
-NumPy. The Supertonic 3 model files are downloaded from
-`Supertone/supertonic-3`, revision `3cadd1ee6394adea1bd021217a0e650ede09a323`,
-through the Components panel and are not part of the bundle.
+### Additional permissions from DevVoidPL
 
-`backend/narratorverse/assets/supertonic/Supertonic3-M5-02.json` is an
-owner-authorized voice style adapted from preset M5 of that model. Its origin
-is described in `PROVENANCE.txt` beside it. The style and the model are subject
-to the OpenRAIL-M license in `Supertonic3-OpenRAIL-M.txt`, including its use
-restrictions. The license is not changed by the MIT license of this repository.
+**Creating voices.** You may create voices with the built-in tool, which adjusts the models,
+and use those voices and their audio for noncommercial purposes.
 
-The optional voice matching component downloads its CPU runtime, speaker
-encoder and additional presets separately. See `Supertonic3-Voice-Match-NOTICE.md`
-for the worker's origin and the licenses for this component.
+**Videos and live streams.** You may use the program and the built-in VerseTTS voice to make
+videos and live streams, publish them with the narrator's speech in them, and earn money from
+them, for example through ads, subscriptions, donations, sponsorship or sales. You do not have
+to pay or give credit. This permission covers only the voice shipped with the program. It does
+not cover voices made with the voice creation add-on, and it does not allow you to:
 
-## Chatterbox Multilingual V3
+- sell, share or rent VerseTTS, its models or its voices,
+- offer speech generated with VerseTTS as a service or build it into another product,
+- use the generated speech to train other speech models.
 
-The experimental Vulkan engine bundles a chatterbox.cpp command-line build,
-ggml libraries and the quantized Chatterbox Multilingual weights
-`t3-v3-q8_0.gguf` and `s3gen-mtl-q8_0.gguf`. The MIT notices
-are kept in `Chatterbox-cpp-MIT.txt`, `Chatterbox-ggml-MIT.txt` and
-`Chatterbox-ResembleAI-MIT.txt`. The build sources and conversion scripts are
-not part of this repository.
+These permissions add to the PolyForm Strict License and do not limit it. They give no rights
+to the game, its text, music or other material shown in a recording.
 
-## Translation and speech recognition
+### Files with other terms
 
-The normal EN-to-PL translator runs the Argos Translate model package
-`translate-en_pl-1_9` with CTranslate2. The model is OPUS-MT English to Polish
-by Jörg Tiedemann and Santhosh Thottingal, CC BY 4.0. It is bundled as the
-`translation.opus-en-pl` component with its original README and attribution.
+| File | Source and license |
+|---|---|
+| `praat.py` | DevVoidPL, MIT |
+| `versetts/model/vocos.onnx` | Vocos by Gemelo AI (`charactr/vocos-mel-24khz`), converted to ONNX, MIT, `Vocos-LICENSE.txt` |
+| `versetts/model/lexicon.tsv` | Polish MFA dictionary 2.0 by Michael McAuliffe and Morgan Sonderegger, https://mfa-models.readthedocs.io, converted to a smaller phone set and extended, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `versetts/model/english.tsv` | CMU Pronouncing Dictionary, converted to Polish phones, BSD-2-Clause, `CMUdict-LICENSE.txt` |
 
-The experimental QuickMT provider uses quickmt/quickmt-en-pl, revision
-`6209580ce1fe525214f29fc39725007b73410109` (QuickMT, CC BY 4.0). The model is
-downloaded separately and is not bundled.
+The default voice was trained on MC Speech, a Polish single-speaker corpus, CC0.
 
-Speech recognition uses Faster Whisper with `Systran/faster-whisper-small`,
-revision `536b0662742c02347bc0e980a01041f333bce120`. The Python runtime and the
-model are downloaded through the Components panel and are not part of the bundle. The
-Whisper MIT license is kept in `Whisper-LICENSE.txt`.
+## Downloaded on request
 
-The optional Parakeet v3 recognizer uses NVIDIA Parakeet TDT 0.6B v3
-(`nvidia/parakeet-tdt-0.6b-v3`), licensed under CC BY 4.0
-(https://creativecommons.org/licenses/by/4.0/). NarratorVerse downloads the ONNX
-export with INT8 encoder and decoder from `istupakov/parakeet-tdt-0.6b-v3-onnx`,
-revision `8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce`. The ONNX conversion and
-quantization were made by istupakov. NarratorVerse does not change the files. The
-model is downloaded through the Components panel and is not part of the bundle.
+Nothing below is in the package. Each file is fetched from its source and checked
+against a pinned SHA-256.
 
-The optional ASR voice selection component downloads two ONNX models. See
-`ASR-Dual-Voice-NOTICE.md` for model sources and attribution.
+**Creating voices.** Reverb-TTS by Software Mansion, converted to GGUF by JRufer, is licensed
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). It was initialized from
+OmniVoice by k2-fsa (CC BY-NC 4.0) and uses the Higgs Audio v2 tokenizer by Boson AI. The add-on
+and the voices made with it are for noncommercial use only. Use only recordings of people who
+agreed to it, and say that the speech is synthetic when you publish it.
 
-## Runtime snapshot
+> Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc.,
+> All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License,
+> Copyright Meta Platforms, Inc., All Right Reserved.
+>
+> Meta Llama 3 is licensed under the Meta Llama 3 Community License, Copyright © Meta
+> Platforms, Inc. All Rights Reserved. Boson Higgs Audio 2 is licensed under the Boson
+> Community License, Copyright © Boson AI USA, Inc. All Rights Reserved.
 
-The local package is assembled from an independently copied runtime snapshot,
-not a reproducible source build of every native dependency. An inventory with
-SHA-256 values and Python package license metadata is included under
-`share/narratorverse/licenses`. This inventory does **not** replace the required
-third-party notices, corresponding-source obligations or a redistribution
-review (notably for Qt/Piper/GStreamer and bundled native dependencies).
+Texts: `Higgs-Audio-2-LICENSE.txt` and `Llama-3-LICENSE.txt`. Using the add-on is also subject to
+the [Llama 3 Acceptable Use Policy](https://llama.meta.com/llama3/use-policy).
 
-No claim is made that this snapshot's license/source audit is complete.
+The base model that learns a voice was trained on LibriTTS-R by Yuma Koizumi and others
+(https://www.openslr.org/141, CC BY 4.0), CML-TTS by Frederico S. Oliveira and others
+(https://www.openslr.org/146, CC BY 4.0) and Common Voice 22 Polish (CC0). `replay.pt` in the
+add-on holds short excerpts of these corpora as spectrograms. None of the VerseTTS models shipped
+by DevVoidPL were trained on speech generated by Reverb-TTS.
 
-## Open runtime obligations
+| Other parts of the add-on | License |
+|---|---|
+| audio.cpp by ShugoAI LLC, runs Reverb-TTS | Apache-2.0 |
+| PyTorch | BSD-3-Clause |
+| ONNX, ONNX Script, SymPy and their dependencies | Apache-2.0, MIT, BSD-3-Clause |
+| Praat with Parselmouth, run as a separate process | GPL-3.0-or-later, https://github.com/YannickJadoul/Parselmouth |
+| DeepFilterNet | MIT or Apache-2.0 |
+| Kim Vocal 2 | MIT |
+| CAM++ speaker encoder from 3D-Speaker by Alibaba | Apache-2.0 |
+| WeSpeaker ResNet34 trained on VoxCeleb | CC BY 4.0 |
+| pyannote segmentation 3.0 | MIT |
 
-The inspected snapshot also contains LGPL-labelled archive dependencies
-(inflate64, multivolumefile, py7zr, pybcj and pyppmd), GEOS through Shapely,
-and MPL-labelled certifi/tqdm metadata. These require file-level review, not
-an assumption that every Python wheel is permissive. Bundled espeak-ng,
-GStreamer plugins, codecs and the Qt WebEngine third-party tree remain part
-of the native-library audit. Preserved ONNX Runtime/OpenCV third-party notices
-and Piper COPYING do not close the missing Qt/CTranslate2 notice/source checks.
+**Piper.** piper-tts 1.7.0 with espeak-ng, GPL-3.0-or-later. It runs as a separate
+process. Sources: https://github.com/OHF-Voice/piper1-gpl
 
-Before binary distribution, decide and document the supported source-delivery
-method for each applicable GPL/LGPL/MPL component and assess whether the actual
-Piper integration forms a combined work. No automatic relicensing of the
-application, nor a blanket MIT-only binary distribution claim, is made here.
-The [redistribution notes](../docs/REDISTRIBUTION.md) list the binary dependencies and source requirements.
+**Voidek.** A voice for Piper with its own terms, see `VOIDEK-LICENSE.md`.
+
+**Chatterbox Multilingual V3.** Weights by Resemble AI, chatterbox.cpp and ggml, MIT.
+The weights were converted to GGUF and quantized to Q8_0. The changes to chatterbox.cpp are in
+`UPSTREAM_PATCH.diff` in the add-on.
+
+**Speech recognition.** Faster Whisper and Whisper Small, MIT. Parakeet TDT 0.6B v3 by
+NVIDIA, CC BY 4.0, ONNX export by istupakov. Voice selection models are described in
+`ASR-Dual-Voice-NOTICE.md`.
+
+**Text recognition and translation.** RapidOCR models, Apache-2.0. Spanish tessdata, Apache-2.0.
+OPUS-MT Spanish to English, CC BY 4.0. QuickMT English to Polish, CC BY 4.0.
