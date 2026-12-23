@@ -66,7 +66,7 @@ def asr_component_definitions():
         NarratorComponentDefinition(
             component_id=ASR_PARAKEET_ID, kind='asr', name='Model Parakeet v3',
             license_id='CC-BY-4.0', artifact_license_id='CC-BY-4.0',
-            attribution='NVIDIA · Parakeet TDT 0.6B v3, eksport ONNX INT8 istupakov', version=parakeet['revision'],
+            attribution='NVIDIA · Parakeet TDT 0.6B v3, eksport ONNX INT8 istupakov', version=parakeet['version'],
             download_size_bytes=sum(artifact.size_bytes for artifact in parakeet_artifacts),
             artifacts=parakeet_artifacts, install_ready=True,
         ),

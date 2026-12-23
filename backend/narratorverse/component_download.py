@@ -10,7 +10,7 @@ import shutil
 import socket
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 CANCELLED = 'Pobieranie anulowane. Zapisano pobraną część; ponowna instalacja wznowi pobieranie.'
 
@@ -21,6 +21,15 @@ class DownloadCancelled(RuntimeError):
 
 class DownloadIntegrityError(RuntimeError):
     pass
+
+
+class ApprovedRedirects(HTTPRedirectHandler):
+    def __init__(self, approved):
+        self.approved = approved
+
+    def redirect_request(self, request, response, code, message, headers, url):
+        self.approved(url)
+        return super().redirect_request(request, response, code, message, headers, url)
 
 
 @contextmanager
@@ -112,7 +121,6 @@ def download(artifact, destination, cache, cancelled, progress, approved_hosts,
     `timeout` covers connecting and every read, so a stalled transfer resumes from the saved part.
     `attempts` counts failures in a row; an attempt that received data starts the count again.
     """
-    opener = opener or urlopen
     label = artifact_label(artifact)
     cache = Path(cache)
     part, ready = cache/(artifact.sha256+'.part'), cache/(artifact.sha256+'.verified')
@@ -123,6 +131,7 @@ def download(artifact, destination, cache, cancelled, progress, approved_hosts,
         parsed = urlparse(url)
         if parsed.scheme != 'https' or parsed.hostname not in approved_hosts:
             raise RuntimeError('Unapproved HTTPS component source')
+    opener = opener or build_opener(ApprovedRedirects(approved)).open
     def publish():
         check_cancelled()
         # Same component filesystem: keep a verified cache through later-artifact errors.

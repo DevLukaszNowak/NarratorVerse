@@ -1,34 +1,13 @@
 """Original verified installer with cancellable chunk transport and progress."""
-import hashlib
+import fcntl
 import json
 from pathlib import Path
 import re
 import shutil
 from dataclasses import asdict
 from threading import Event
-from urllib.parse import urlparse
-from urllib.request import urlopen
 from game_optimization_linux.services.narrator_components import NarratorComponentManager, _APPROVED_DOWNLOAD_HOSTS
 from game_optimization_linux.config import BUNDLED_NARRATOR_COMPONENTS_DIR
-
-POCKET_COMPONENT_ID = 'tts.pocket'
-
-
-def pocket_component_status(provider, failure=''):
-    available = provider.bundled_available()
-    enabled = provider.installed()
-    message = ('Możesz użyć głosu domyślnego albo dodać próbkę WAV w zakładce Głosy.' if enabled else
-               'Włącz silnik z lokalnych plików paczki.' if available else
-               'Ta paczka nie zawiera kompletnego środowiska Pocket TTS.')
-    return {'component_id': POCKET_COMPONENT_ID, 'name': 'Pocket TTS (CPU)',
-            'state': 'error' if failure else 'available' if enabled else 'not_installed' if available else 'unavailable',
-            'installed': enabled, 'managed': enabled, 'installable': available,
-            'origin': 'bundled' if available else 'missing', 'verified': False,
-            'summary': 'Eksperymentalny polski model 6L INT8.',
-            'message': failure or message, 'version': '4.0.1 · Polish 6L a8630f2',
-            'license_id': 'MIT (silnik), CC BY 4.0 (model)',
-            'attribution': 'Kyutai (silnik), shefowl (polski model)',
-            'download_size_bytes': None, 'installed_size_bytes': None}
 
 
 class ComponentManager(NarratorComponentManager):
@@ -107,7 +86,16 @@ class ComponentManager(NarratorComponentManager):
         self._download_base = self._download_done = 0
         self._download_total = sum(a.size_bytes for a in artifacts)
         self.download_status = ''
-        self._remove_abandoned_staging(component_id)
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with (self.root / '.install.lock').open('w') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                raise RuntimeError('Inne okno programu właśnie instaluje komponent. Poczekaj, aż skończy.') from None
+            self._remove_abandoned_staging(component_id)
+            self._install_locked(component_id, artifacts)
+
+    def _install_locked(self, component_id, artifacts):
         try:
             super().install(component_id)
         except Exception as error:
