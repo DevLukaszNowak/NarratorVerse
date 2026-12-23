@@ -2,7 +2,7 @@
  import {adaptiveLabels} from './adaptive';
  import Icon from './Icon.svelte';
  import type {Settings,SpeechEngine,Voice} from './ipc';
- import {chatterboxId,chatterboxModeLabel,pocketId,supertonicId,voiceSelection} from './voiceSettings';
+ import {chatterboxId,chatterboxModeLabel,verseId,voiceSelection} from './voiceSettings';
 
  export let engines:SpeechEngine[]=[];
  export let values:Settings={};
@@ -24,15 +24,12 @@
  export let importVoice:(engine:string)=>void;
  export let removeVoice:(engine:string,voice:Voice)=>void;
  export let openComponent:(component:string)=>void;
- export let openVoiceMatch:(()=>void)|undefined=undefined;
  export let openPerformance:(()=>void)|undefined=undefined;
  export let openVoices:((engine:string)=>void)|undefined=undefined;
- export let voiceOptionsBlocked=false;
 
  $: ({engine,voice,ready}=voiceSelection(engines,values));
- $: importLabel=engine?.id===chatterboxId?'Importuj głos z WAV':engine?.id===supertonicId?'Importuj styl JSON':engine?.id===pocketId?'Importuj głos z WAV':'Importuj głos';
+ $: importLabel=engine?.id===chatterboxId?'Importuj głos z WAV':engine?.id===verseId?'Utwórz własny głos':'Importuj głos';
  $: ownVoice=engine?.id?engine.voices.find(item=>item.voice_id===voice&&item.custom):undefined;
- $: matchComponent=engine?.id===supertonicId ? engine.clone_component : undefined;
 </script>
 
 {#if engine}
@@ -81,20 +78,12 @@
   {#if openVoices}<button type="button" class="link" on:click={()=>engine&&openVoices?.(engine.id)}>Zarządzaj głosami</button>{/if}
  </div>
  <div class="button-row">
-  {#if !ready&&engine.component&&(engine.id!==pocketId||!engine.ready)}<button on:click={()=>openComponent(engine.component||'')}><Icon name="components"/>Otwórz komponent</button>{/if}
+  {#if !ready&&engine.component}<button on:click={()=>openComponent(engine.component||'')}><Icon name="components"/>Otwórz komponent</button>{/if}
   {#if canImport}<button disabled={locked||(engine.id===chatterboxId&&!engine.ready)} on:click={()=>importVoice(engine.id)}><Icon name="upload"/>{importLabel}</button>{/if}
-  {#if openVoiceMatch&&engine.id===supertonicId}
-   {#if engine.clone_available}
-    <button disabled={locked||voiceOptionsBlocked} on:click={openVoiceMatch}><Icon name="audio"/>Dopasowanie barwy głosu</button>
-   {:else if matchComponent}
-    <button on:click={()=>matchComponent&&openComponent(matchComponent)}><Icon name="components"/>Komponent dopasowania barwy</button>
-   {/if}
-  {/if}
   <button disabled={!ready||locked||previewBlocked} on:click={preview}><Icon name="play"/>Posłuchaj głosu</button>
   {#if previewing}<button on:click={stopPreview}><Icon name="stop"/>Zatrzymaj odsłuch</button>{/if}
   {#if canImport&&ownVoice}<button class="danger" disabled={locked} on:click={()=>ownVoice&&removeVoice(engine.id,ownVoice)}><Icon name="trash"/>Usuń własny głos</button>{/if}
  </div>
- {#if canImport&&engine.id===supertonicId}<p class="hint">Supertonic 3 przyjmuje gotowe style głosu w formacie JSON.</p>{/if}
 {/if}
 
 <style>

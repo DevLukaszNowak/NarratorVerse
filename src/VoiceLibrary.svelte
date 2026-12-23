@@ -1,7 +1,8 @@
 <script lang="ts">
  import Icon from './Icon.svelte';
- import type {SpeechEngine,Voice} from './ipc';
- import {chatterboxId,chatterboxModeLabel,pocketId,supertonicId} from './voiceSettings';
+ import VerseVoicePanel from './VerseVoicePanel.svelte';
+ import type {SpeechEngine,VerseVoiceJob,Voice} from './ipc';
+ import {chatterboxId,chatterboxModeLabel,verseId} from './voiceSettings';
  import {filterVoices,genderLabels,languageLabel,voiceCatalog} from './voiceCatalog';
 
  export let engines:SpeechEngine[]=[];
@@ -13,11 +14,13 @@
  export let removeVoice:(engine:string,voice:Voice)=>void;
  export let preview:(engine:SpeechEngine,voice:Voice)=>void;
  export let stopPreview:()=>void;
- export let openVoiceMatch:()=>void;
  export let openPerformance:()=>void;
+ export let verseVoice:VerseVoiceJob|null=null;
+ export let blocked=false;
+ export let chooseVerse:(voice:string)=>void;
 
  let category:string|null=null;
- let importEngineId='';
+ let importEngineId=verseId;
  let query='',language='',gender='';
  let previewKey='';
  let wasPreviewing=false;
@@ -104,7 +107,7 @@
         <li class="voice-entry">
          <div class="voice-name">
           <strong>{voice.name}</strong>
-          <span class="hint">{shortName(row.engine)}{#if row.language} · {languageLabel(row.language)}{/if}{#if row.gender} · {genderLabels[row.gender]}{/if} · {available?'dostępny':'niedostępny'}</span>
+          <span class="hint">{[shortName(row.engine),row.language&&languageLabel(row.language),row.gender&&genderLabels[row.gender],available?'dostępny':'niedostępny'].filter(Boolean).join(' · ')}</span>
          </div>
          <div class="button-row">
           {#if playing}
@@ -129,20 +132,7 @@
      {#each engines as item (item.id)}<option value={item.id}>{shortName(item)}</option>{/each}
     </select></label>
    {/if}
-   {#if engine.id===supertonicId}
-    <h2 id="voice-import-heading">Własny głos Supertonic 3</h2>
-    <p class="hint">Wczytaj gotowy styl JSON albo dopasuj barwę do nagrania WAV. Dopasowanie jest eksperymentalne.</p>
-    <div class="button-row">
-     <button type="button" disabled={locked} on:click={()=>importVoice(engine.id)}><Icon name="upload"/>Importuj styl JSON</button>
-     {#if engine.clone_available}
-      <button type="button" class="primary" disabled={locked} on:click={openVoiceMatch}><Icon name="voice"/>Dopasuj barwę</button>
-     {/if}
-    </div>
-    {#if !engine.clone_available&&engine.clone_component}
-     <p class="hint">Dopasowanie barwy wymaga osobnego komponentu.</p>
-     <div class="button-row"><button type="button" on:click={()=>openComponent(engine.clone_component||'')}><Icon name="components"/>Komponent dopasowania barwy</button></div>
-    {/if}
-   {:else if engine.id===chatterboxId}
+   {#if engine.id===chatterboxId}
     <h2 id="voice-import-heading">Własny głos Chatterbox</h2>
     <p class="hint">Utwórz głos z nagrania WAV PCM dłuższego niż 5 s i nie dłuższego niż 60 s. Najlepiej sprawdza się 10–15 s wyraźnej mowy jednej osoby.</p>
     <div class="button-row">
@@ -153,10 +143,8 @@
      <div><dt>Tryb pracy</dt><dd>{chatterboxModeLabel(engine.performance_mode)}</dd></div>
     </dl>
     <div class="button-row"><button type="button" on:click={openPerformance}><Icon name="settings"/>Wydajność Chatterboxa</button></div>
-   {:else if engine.id===pocketId}
-    <h2 id="voice-import-heading">Własny głos Pocket TTS</h2>
-    <p class="hint">Utwórz głos z próbki WAV PCM o długości od 3 do 30 sekund. Użyj wyraźnej mowy jednej osoby, bez muzyki i szumu. Aplikacja przygotuje głos i zapisze go do kolejnych odczytów.</p>
-    <div class="button-row"><button type="button" disabled={locked||!engine.ready} on:click={()=>importVoice(engine.id)}><Icon name="upload"/>Importuj głos z WAV</button></div>
+   {:else if engine.id===verseId}
+    <VerseVoicePanel {engine} job={verseVoice} {locked} {blocked} {previewing} {openComponent} {stopPreview} choose={chooseVerse}/>
    {:else if engine.id===''}
     <h2 id="voice-import-heading">Import głosu Piper</h2>
     <p class="hint">Wybierz w oknie systemowym razem plik ONNX i pasujący plik ONNX.JSON.</p>
@@ -169,7 +157,7 @@
      <button type="button" disabled={locked} on:click={()=>importVoice(engine.id)}><Icon name="upload"/>Importuj głos</button>
     </div>
    {/if}
-   {#if locked}<p class="hint">Zarządzanie głosami jest dostępne po zakończeniu bieżącej operacji.</p>{/if}
+   {#if locked&&engine.id!==verseId}<p class="hint">Zarządzanie głosami jest dostępne po zakończeniu bieżącej operacji.</p>{/if}
   </section>
  </div>
 {:else}

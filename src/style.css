@@ -94,6 +94,8 @@ ul.compact-list{list-style:none;margin:0;padding:0}
 .badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:#1c1c1e;color:var(--muted);white-space:nowrap}
 .notice{padding:9px 12px;border:1px solid var(--line);background:var(--panel);border-radius:var(--r);font-size:13px}
 .notice.warn{color:var(--warning)}
+.region-notice{display:flex;align-items:center;gap:10px}
+.region-notice span{flex:1}
 .notice.error,.inline-error{color:var(--danger)}
 .alert{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 8px 8px 12px;border:1px solid #47474b;background:var(--panel);border-radius:var(--r);font-size:13px}
 .alert>span{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}

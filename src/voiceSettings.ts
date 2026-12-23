@@ -1,9 +1,8 @@
 import type {ChatterboxPerformance,Settings,SpeechEngine} from './ipc';
 
 export const chatterboxId='chatterbox-mtl-v3-vulkan';
-export const pocketId='pocket';
-export const supertonicId='supertonic3-cpu';
-export const defaultVoice:Settings={tts_provider_id:'',voice_id:'voidek-pl-e991',chatterbox_voice_id:'builtin',supertonic_voice_id:'M5-02',pocket_voice_id:'',speech_rate:1,volume:.85};
+export const verseId='verse';
+export const defaultVoice:Settings={tts_provider_id:verseId,voice_id:'voidek-pl-e991',chatterbox_voice_id:'builtin',verse_voice_id:'',speech_rate:1,volume:.85};
 export const translationHint='Zrównoważony rozważa do czterech wersji w każdym kroku. Szybki wybiera jedną.';
 
 export function voiceSelection(engines:SpeechEngine[], values:Settings){

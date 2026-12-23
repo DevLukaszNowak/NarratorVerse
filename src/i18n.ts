@@ -1,7 +1,7 @@
 // Interfejs jest polski. Jezyk napisow i tlumaczenie to osobne ustawienia silnika.
 export const labels:Record<string,string> = {
  main:'Lektor',components:'Komponenty',profile:'Profil',session:'Sesja',
- source:'Źródło przechwytywania',window:'Okno',monitor:'Ekran',region:'Obszar napisów',
+ source:'Źródło przechwytywania',window:'Okno',monitor:'Ekran',region:'Obszar napisów',autoLanguage:'Rozpoznaj automatycznie',
  engine:'Silnik OCR',language:'Język napisów',english:'Angielski → polski',spanish:'Hiszpański → polski',polish:'Polski (bez tłumaczenia)',
  read:'Rozpocznij czytanie',pause:'Wstrzymaj',stop:'Zatrzymaj',change:'Zmień źródło',
  save:'Zapisz',cancel:'Anuluj',reset:'Przywróć domyślne',new:'Nowy profil',rename:'Zmień nazwę',remove:'Usuń',
