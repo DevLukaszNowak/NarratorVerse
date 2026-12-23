@@ -4,23 +4,28 @@
   <name>NarratorVerse</name>
   <summary>Polski lektor napisów i dialogów z gier</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>MIT AND LicenseRef-proprietary=https://github.com/DevLukaszNowak/NarratorVerse/blob/main/verse/LICENSE.md</project_license>
   <developer id="io.github.devvoidpl"><name>DevVoidPL</name></developer>
   <description>
     <p>NarratorVerse czyta po polsku napisy z wybranego obszaru okna lub ekranu.
     Angielskie i hiszpańskie napisy tłumaczy lokalnie. Tryb Lektor z dźwięku gry rozpoznaje
     mowę z wybranego strumienia audio, także w grach bez napisów.</p>
-    <p>Do wyboru są Piper z głosem Voidek, Supertonic 3 CPU i eksperymentalny
-    Chatterbox Vulkan. Każdy tryb ma własne ustawienia głosu i tempa. Lektor
-    może przyciszyć grę na czas czytania i przyspieszyć, gdy dialogi się nawarstwiają.</p>
+    <p>Czyta wbudowany silnik VerseTTS, bez karty graficznej i bez internetu. Możesz
+    nauczyć go własnego głosu z nagrania albo doinstalować Pipera lub Chatterboxa.
+    Lektor może przyciszyć grę na czas czytania i przyspieszyć, gdy dialogi się nawarstwiają.</p>
   </description>
   <launchable type="desktop-id">io.github.DevVoidPL.NarratorVerse.desktop</launchable>
   <icon type="stock">io.github.DevVoidPL.NarratorVerse.round</icon>
   <categories><category>AudioVideo</category></categories>
-  <url type="homepage">https://github.com/DevLukaszNowak/NarratorVerse</url>
+  <url type="homepage">https://devlukasznowak.github.io/NarratorVerse/</url>
+  <url type="bugtracker">https://github.com/DevLukaszNowak/NarratorVerse/issues</url>
+  <url type="vcs-browser">https://github.com/DevLukaszNowak/NarratorVerse</url>
   <provides><binary>narratorverse</binary></provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.0" date="2026-12-24">
+      <description><p>Własny silnik mowy VerseTTS, tworzenie głosów z nagrania, automatyczny język napisów i mniejsza paczka. Piper i Chatterbox są dodatkami.</p></description>
+    </release>
     <release version="0.4.0" date="2026-12-09" type="development">
       <description><p>Nowy układ zakładek, tłumaczenie z hiszpańskiego i wybór między Whisper Small a Parakeet v3 w trybie ASR.</p></description>
     </release>

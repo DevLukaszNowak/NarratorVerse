@@ -1,5 +1,38 @@
 # Historia wydań
 
+## 1.0.0
+
+Wydanie z 24 grudnia 2026.
+
+**VerseTTS**
+
+- Własny silnik mowy, który działa od razu po instalacji, bez internetu i bez karty graficznej. Zastępuje dotychczasowy głos domyślny.
+- Głos z nagrania. Program ocenia próbkę, usuwa szum i muzykę, wybiera najlepsze fragmenty i uczy się barwy oraz sposobu mówienia. Potrzebny dodatek pobierzesz w Modelach.
+- Osobna licencja, PolyForm Strict 1.0.0. Na filmach i transmisjach z wbudowanym głosem możesz zarabiać. Reszta programu zostaje na MIT.
+
+**Napisy**
+
+- Program sam rozpoznaje język napisów, jeśli tego chcesz.
+- Czyta kolorowe słowa w środku zdania, napisy bez obrysu, przygaszone i ciemne na jasnym tle.
+- Ostrzega, gdy zaznaczony obszar ucina wiersze.
+- Dane Tesseracta dla polskiego i angielskiego są w paczce.
+- Rzadziej powtarza kwestie, w których OCR poprawił literę.
+
+**Paczka**
+
+- Piper i Chatterbox są dodatkami z zakładki Modele. Po instalacji program zajmuje około 0,5 GB zamiast 3,4 GB.
+- Pocket TTS i Supertonic 3 zostały wycofane. Profile, które z nich korzystały, czytają głosem VerseTTS. Przed zmianą powstaje kopia ustawień, a pliki zostają na dysku, dopóki nie usuniesz ich w Modelach.
+- Z Chatterboxa zniknął głos „02”. Zastępuje go głos wbudowany.
+- Program działa na GNOME Platform 50. Gałąź Flatpaka zmieniła się z `beta` na `stable`, dlatego przy przejściu ze starszej wersji zajrzyj do [instrukcji aktualizacji](docs/SZYBKI_START.md#aktualizacja-ze-starszej-wersji).
+
+## 0.4.0
+
+- Nowy układ: Start, OCR, ASR, Szybki odczyt, Głosy, Modele i Ustawienia mają osobne zakładki.
+- Tłumaczenie z hiszpańskiego w napisach i w mowie.
+- Parakeet v3 jako drugi model rozpoznawania mowy.
+- Eksperymentalny lektor dwugłosowy, blokada ponownego odczytu i skracanie powtórzeń.
+- Import głosu Chatterbox z WAV w zakładce Głosy.
+
 ## 0.3.0-beta
 
 Zmiany od publicznego `0.2.0-beta.1`:
