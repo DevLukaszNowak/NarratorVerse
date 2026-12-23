@@ -15,12 +15,19 @@ from typing import Protocol
 
 from game_optimization_linux.config import NARRATOR_COMPONENTS_DIR
 from game_optimization_linux.models.narrator import TranslationResult
+from game_optimization_linux.services.narrator_interjections import (
+    is_vocal_sound,
+    restore_compounds,
+    spell_sounds_in_english,
+)
 
 
 ARGOS_TRANSLATION_COMPONENT_ID = "translation.opus-en-pl"
 ARGOS_SPANISH_COMPONENT_ID = "translation.opus-es-en"
 ARGOS_TRANSLATION_MODEL_VERSION = "1.9"
-ARGOS_TRANSLATION_PROVIDER_ID = "argos-ctranslate2-en-pl-1.9-units-v1"
+ARGOS_TRANSLATION_PROVIDER_ID = "argos-ctranslate2-en-pl-1.9-units-v2"
+
+WARM_UP_SENTENCES = {"en": "Come with me, we have to go.", "es": "Ven conmigo, tenemos que irnos."}
 
 
 class TranslationWorker(Protocol):
@@ -339,10 +346,22 @@ class ArgosCTranslate2TranslationProvider:
         if source == "es" and spanish_layout is None:
             raise RuntimeError("The verified Spanish to English model is not installed")
         started = self._clock()
+        spoken = spell_sounds_in_english(normalized) if source == "es" else normalized
+        if is_vocal_sound(spoken):
+            return TranslationResult(
+                source_text=normalized,
+                translated_text=spoken,
+                source_language=source,
+                target_language=target,
+                provider_id=self.provider_id,
+                elapsed_ms=0.0,
+            )
         beam_size = 4 if profile == "balanced" else 1
         worker, spanish = self._get_workers(layout, spanish_layout)
-        intermediate = spanish.translate(normalized, beam_size=beam_size) if spanish else normalized
-        translated = worker.translate(intermediate, beam_size=beam_size)
+        intermediate = spanish.translate(spoken, beam_size=beam_size) if spanish else spoken
+        translated = restore_compounds(
+            intermediate, worker.translate(intermediate, beam_size=beam_size)
+        )
         return TranslationResult(
             source_text=normalized,
             translated_text=translated,
@@ -350,6 +369,15 @@ class ArgosCTranslate2TranslationProvider:
             target_language=target,
             provider_id=self.provider_id,
             elapsed_ms=max(0.0, (self._clock() - started) * 1000.0),
+        )
+
+    def prepare(self, source_language: str) -> None:
+        """Load the model and run it once, so the first subtitle does not wait for either."""
+        self.translate(
+            WARM_UP_SENTENCES[source_language],
+            source_language=source_language,
+            target_language="pl",
+            profile_id=self.default_profile_id,
         )
 
     def cancel(self) -> None:

@@ -47,6 +47,9 @@ _APPROVED_DOWNLOAD_HOSTS = frozenset(
         "download-r2.pytorch.org",
         "data.argosopentech.com",
         "huggingface.co",
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
 
         # Hugging Face model storage / CDN endpoints.
         "cdn-lfs.huggingface.co",
@@ -74,6 +77,8 @@ class NarratorComponentArtifact:
     archive_format: str = ""
     archive_max_files: int = _MAX_ARCHIVE_FILES
     archive_max_bytes: int = _MAX_ARCHIVE_SIZE
+    archive_skip: tuple[str, ...] = ()
+    executable: bool = False
 
     def __post_init__(self) -> None:
         parsed = urlparse(self.source_url)
@@ -174,7 +179,7 @@ DEFAULT_NARRATOR_COMPONENTS = (
     NarratorComponentDefinition(
         component_id="ocr.rapidocr-local",
         kind=NarratorComponentKind.OCR,
-        name="RapidOCR English and Polish subtitle OCR",
+        name="RapidOCR · polski i angielski",
         license_id="Apache-2.0",
         runtime_license_id="Apache-2.0",
         artifact_license_id="Apache-2.0",
@@ -193,14 +198,14 @@ DEFAULT_NARRATOR_COMPONENTS = (
     NarratorComponentDefinition(
         component_id="capture.portal-pipewire",
         kind=NarratorComponentKind.CAPTURE,
-        name="Wayland portal and PipeWire capture",
+        name="Przechwytywanie ekranu",
         license_id="application-runtime",
         message="The portal transport is provided by the application runtime",
     ),
     NarratorComponentDefinition(
         component_id="ocr.english-local",
         kind=NarratorComponentKind.OCR,
-        name="Tesseract English subtitle OCR",
+        name="Tesseract · angielski",
         license_id="Apache-2.0",
         runtime_license_id="Apache-2.0",
         artifact_license_id="Apache-2.0",
@@ -219,7 +224,7 @@ DEFAULT_NARRATOR_COMPONENTS = (
     NarratorComponentDefinition(
         component_id="ocr.polish-local",
         kind=NarratorComponentKind.OCR,
-        name="Tesseract Polish subtitle OCR",
+        name="Tesseract · polski",
         license_id="Apache-2.0",
         runtime_license_id="Apache-2.0",
         artifact_license_id="Apache-2.0",
@@ -257,7 +262,7 @@ DEFAULT_NARRATOR_COMPONENTS = (
     NarratorComponentDefinition(
         component_id="translation.opus-en-pl",
         kind=NarratorComponentKind.TRANSLATION,
-        name="Argos OPUS English to Polish",
+        name="Argos OPUS · angielski → polski",
         license_id="CC-BY-4.0",
         runtime_license_id="MIT / Apache-2.0",
         artifact_license_id="CC-BY-4.0",
@@ -305,33 +310,6 @@ DEFAULT_NARRATOR_COMPONENTS = (
                 sha256="c54df2b62fceaf54a3ce5d97db6bf56efd7940063329f6778f4212d2acb370d4",
                 size_bytes=285_208_831,
                 archive_format="zip",
-            ),
-        ),
-    ),
-    NarratorComponentDefinition(
-        component_id="tts.voidek",
-        kind=NarratorComponentKind.TTS,
-        name="Piper Polish voice - Voidek",
-        license_id="LicenseRef-Voidek-Model",
-        runtime_license_id="GPL-3.0-or-later",
-        artifact_license_id="LicenseRef-Voidek-Model",
-        version="e991-ca2ad0a",
-        download_size_bytes=63_521_083,
-        attribution="Voidek, a Polish Piper voice created by DevVoidPL",
-        # Shipped inside the application packages and installed from there;
-        # never downloaded at runtime.
-        install_ready=False,
-        message="The Voidek voice is included with GameOpti",
-        pinned_files=(
-            NarratorPinnedFile(
-                "voices/voidek-pl-e991.onnx",
-                63_516_050,
-                "ca2ad0a22273e3850ce3def4d098f1993c2393c71584f474636afd08ab6af53b",
-            ),
-            NarratorPinnedFile(
-                "voices/voidek-pl-e991.onnx.json",
-                5_033,
-                "4b14423d0575b35bc4ace4dc83d639e9f8d0fa8eab3f238bd9597bfab50af5db",
             ),
         ),
     ),
@@ -446,7 +424,7 @@ DEFAULT_NARRATOR_COMPONENTS = (
     NarratorComponentDefinition(
         component_id="audio.qt-pcm",
         kind=NarratorComponentKind.AUDIO,
-        name="Qt PCM audio output",
+        name="Odtwarzanie dźwięku",
         license_id="application-runtime",
         message="PCM is sent directly to the sandbox audio service",
     ),
@@ -624,6 +602,7 @@ class NarratorComponentManager:
                         downloaded, staging,
                         max_files=artifact.archive_max_files,
                         max_bytes=artifact.archive_max_bytes,
+                        skip=artifact.archive_skip,
                     ))
                     downloaded.unlink()
                 else:
@@ -631,7 +610,7 @@ class NarratorComponentManager:
                     destination = staging / relative
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     os.replace(downloaded, destination)
-                    os.chmod(destination, 0o644)
+                    os.chmod(destination, 0o755 if artifact.executable else 0o644)
                     installed_files.append(
                         {
                             "path": relative.as_posix(),
@@ -734,6 +713,7 @@ class NarratorComponentManager:
         *,
         max_files: int = _MAX_ARCHIVE_FILES,
         max_bytes: int = _MAX_ARCHIVE_SIZE,
+        skip: tuple[str, ...] = (),
     ) -> list[dict[str, Any]]:
         if not zipfile.is_zipfile(archive):
             raise RuntimeError("The component archive is not a valid ZIP file")
@@ -755,7 +735,7 @@ class NarratorComponentManager:
                 if stat.S_ISLNK(mode):
                     raise RuntimeError("The component archive contains a symbolic link")
                 normalized = relative.as_posix().rstrip("/")
-                if not normalized:
+                if not normalized or skip and normalized.startswith(skip):
                     continue
                 duplicate_key = normalized.casefold()
                 if duplicate_key in seen:
@@ -793,7 +773,7 @@ class NarratorComponentManager:
                     output.flush()
                 if size != info.file_size:
                     raise RuntimeError("The extracted file size is incomplete")
-                os.chmod(output_path, 0o644)
+                os.chmod(output_path, 0o755 if info.external_attr >> 16 & 0o100 else 0o644)
                 installed.append(
                     {
                         "path": relative.as_posix(),

@@ -10,6 +10,7 @@ import sys
 import time
 from typing import Any
 
+from game_optimization_linux.services.narrator_interjections import undrawn
 from game_optimization_linux.services.narrator_translation_units import MAX_UNIT_TOKENS, sentence_units
 
 
@@ -29,8 +30,11 @@ class _BpeTokenizer:
         if out_type is not str:
             raise TypeError("The BPE tokenizer returns string tokens")
         normalized = self._normalizer.normalize(text)
-        tokens = self._tokenizer.tokenize(normalized)
+        tokens = self._tokenizer.tokenize(undrawn(normalized, self._is_whole))
         return self._bpe.segment_tokens(tokens)
+
+    def _is_whole(self, word: str) -> bool:
+        return any(len(self._bpe.segment_tokens([form])) == 1 for form in (word, word.lower()))
 
     def decode(self, tokens: list[str]) -> str:
         words = " ".join(tokens).replace("@@ ", "").split(" ")

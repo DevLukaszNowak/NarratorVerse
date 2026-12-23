@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import base64
-from collections import deque
+from collections import Counter, deque
+from itertools import groupby
 import json
 import logging
 from math import isfinite, sqrt
 import os
 from pathlib import Path
+import re
 import selectors
 import shutil
 import subprocess
@@ -19,11 +21,15 @@ from typing import Callable, NamedTuple, Protocol, TextIO
 import unicodedata
 from uuid import uuid4
 
+import cv2
+import numpy
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
 from PySide6.QtGui import QImage
 
 from game_optimization_linux.config import NARRATOR_COMPONENTS_DIR, STATE_DIR
 from game_optimization_linux.models.narrator import CaptureFrame, OcrResult
+from game_optimization_linux.services.narrator_ink import BRIGHT, DARK, DIMMED, PLAIN, InkChannels, InkLevel, choose_level, outline_mask, packed, with_coloured_words
+from game_optimization_linux.services.narrator_ocr_pronoun import restore_pronoun
 
 
 TESSERACT_COMPONENT_ID = "ocr.english-local"
@@ -48,11 +54,6 @@ OCR_EDGE_GARBAGE_MIN_CORE = 4
 OCR_MAX_PREPROCESSED_PIXELS = 4_000_000
 OCR_CONTRAST_TILE_WIDTH = 96
 OCR_CONTRAST_TILE_HEIGHT = 64
-# OCR preprocessing. Without the env the Narrator setting decides:
-# "automatic" -> outline_adaptive (Beta default), "classic" -> the pre-Beta
-# image ("default" in logs). The env overrides the setting for diagnostics;
-# "classic" (or "default") restores the old behaviour. Unknown values are
-# ignored with a warning.
 OCR_PREPROCESS_ENV = "GAME_OPTIMIZATION_NARRATOR_OCR_PREPROCESS"
 OCR_PREPROCESS_DEFAULT = "default"
 OCR_PREPROCESS_CLASSIC = "classic"
@@ -85,6 +86,12 @@ OCR_OUTLINE_THRESHOLD = 190
 OCR_OUTLINE_BRIGHT_BACKGROUND_THRESHOLD = 220
 OCR_OUTLINE_BRIGHT_BACKGROUND_FRACTION = 0.15
 OCR_OUTLINE_DARK_LEVEL = 110
+OCR_EXCLAMATION_LETTERS = 8
+OCR_EXCLAMATION_DOUBT = 0.75
+OCR_EXCLAMATION_AGREED = 75.0
+OCR_EXCLAMATION_MARGIN = 20
+OCR_EXCLAMATION_HEIGHTS = (36, 24)
+OCR_SIGN_CONFIDENCE = 0.4
 OCR_OUTLINE_RADIUS = 2
 # Image veto, shadow mode (log only): with this env set to 1 the outline modes
 # also return a pooled mask signature of the OCR'd frame. Read by the pipeline.
@@ -413,6 +420,54 @@ class TesseractWorkerClient:
             return
 
 
+def _sentence_like(text: str) -> bool:
+    """Shop signs are outlined too, but rarely end like a line of dialogue."""
+    return bool(re.search(r"[.!?…,:;-][^\w]*$", text)) or len(text.split()) > 3 and text.lstrip("\"'-—–„“ ")[:1].isupper()
+
+
+_EXCLAMATION = re.compile(r"[^\w]*[^\W\d_a-z].*[.!?…][^\w]*")
+
+
+def _tsv_words(tsv: str) -> list[str]:
+    rows = [line.split("\t") for line in tsv.splitlines()[1:]]
+    words = [re.sub(r"[^\w']", "", row[11]).casefold() for row in rows if len(row) > 11 and row[0] == "5"]
+    return [word for word in words if word]
+
+
+def _lone_exclamation(tsv: str) -> tuple[int, int, int, int] | None:
+    """Top, left, bottom and right of a short doubtful line that has nothing but specks around it."""
+    lines: dict[tuple[str, ...], list[list[str]]] = {}
+    for row in (line.split("\t") for line in tsv.splitlines()[1:]):
+        if len(row) > 11 and row[0] == "5":
+            lines.setdefault(tuple(row[1:5]), []).append(row)
+    sizes = {key: sum(map(str.isalpha, "".join(row[11] for row in rows))) for key, rows in lines.items()}
+    if not sizes:
+        return None
+    longest = max(sizes, key=lambda key: sizes[key])
+    words = lines.pop(longest)
+    doubtful = min(float(row[10]) for row in words) < 100 * OCR_EXCLAMATION_DOUBT
+    if not doubtful or not 2 <= sizes[longest] <= OCR_EXCLAMATION_LETTERS or any(sizes[key] > 2 for key in lines):
+        return None
+    left, top, wide, high = zip(*(map(int, row[6:10]) for row in words))
+    return min(top), min(left), max(map(int.__add__, top, high)), max(map(int.__add__, left, wide))
+
+
+def _tsv_text(tsv: str) -> str:
+    return " ".join(line.split("\t")[11] for line in tsv.splitlines()[1:] if line.startswith("5\t"))
+
+
+def _moved_tsv(tsv: str, scale: float, left: int, top: int, confidence: float = 0.0) -> str:
+    lines = tsv.splitlines()
+    for index, line in enumerate(lines[1:], 1):
+        row = line.split("\t")
+        if len(row) > 11:
+            row[6:10] = (str(round(int(value) / scale) + shift) for value, shift in zip(row[6:10], (left, top, 0, 0)))
+            if row[0] == "5":
+                row[10] = str(max(float(row[10]), confidence))
+            lines[index] = "\t".join(row)
+    return "\n".join(lines) + "\n"
+
+
 class TesseractOcrProvider:
     provider_id = "tesseract-fast-eng"
 
@@ -461,6 +516,7 @@ class TesseractOcrProvider:
             else bool(persistent_worker_enabled)
         )
         self._clock = clock
+        self._bright_failed = False
         self._debug_capture_enabled = (
             self._environment_flag(OCR_DEBUG_CAPTURE_ENV)
             if debug_capture_enabled is None
@@ -617,7 +673,17 @@ class TesseractOcrProvider:
             confidence,
             raw_confidence,
             tokens,
-        ) = self._analyze_tsv(tsv)
+        ) = self._analyze_tsv(tsv, english=normalized_language == "en")
+        if persistent is not None and preprocess != OCR_PREPROCESS_DEFAULT:
+            closer = self._closer_reading(tsv, image, model=model, language=tesseract_language)
+            if closer is not None:
+                tsv = closer
+                raw_text, filtered_text, confidence, raw_confidence, tokens = self._analyze_tsv(
+                    tsv, english=normalized_language == "en")
+        if prepared.threshold == DIMMED.threshold and confidence is not None and not _sentence_like(filtered_text):
+            confidence = min(confidence, OCR_SIGN_CONFIDENCE)
+        readable = confidence is not None and confidence >= 0.5
+        self._bright_failed = not readable and not self._bright_failed and prepared.threshold not in (0, DIMMED.threshold)
         strongest_confidence, strongest_text = self._strongest_line(tokens)
         quality = self._quality_evidence(
             filtered_text,
@@ -703,6 +769,16 @@ class TesseractOcrProvider:
             preprocess_mask=prepared.mask_signature,
             leading_low_quality_tokens=quality["leading_low_quality_tokens"],
             trailing_low_quality_tokens=quality["trailing_low_quality_tokens"],
+            text_boxes=tuple(
+                (
+                    int(token["left"]) / image.width(),
+                    int(token["top"]) / image.height(),
+                    (int(token["left"]) + int(token["width"])) / image.width(),
+                    (int(token["top"]) + int(token["height"])) / image.height(),
+                )
+                for token in tokens
+                if token["included"] and int(token["alphanumeric_characters"]) > 0
+            ),
         )
 
     def prepare(self, language: str) -> None:
@@ -760,6 +836,33 @@ class TesseractOcrProvider:
                 detail or f"Tesseract exited with code {completed.returncode}"
             )
         return completed.stdout.decode("utf-8", errors="replace")
+
+    def _closer_reading(self, tsv: str, image: QImage, *, model: Path, language: str) -> str | None:
+        """Large letters of a lone "Hmm..." confuse Tesseract; two agreeing smaller renderings settle it."""
+        line = _lone_exclamation(tsv)
+        if line is None:
+            return None
+        pixels = numpy.frombuffer(packed(image.convertToFormat(QImage.Format.Format_Grayscale8)), numpy.uint8).reshape(image.height(), image.width())
+        first, start, last, end = line
+        pixels = pixels[first:last, start:end]
+        rows, columns = numpy.flatnonzero(pixels.max(1) > 127), numpy.flatnonzero(pixels.max(0) > 127)
+        if not rows.size:
+            return None
+        top, left = first + int(rows[0]), start + int(columns[0])
+        letters = numpy.pad(pixels[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1], OCR_EXCLAMATION_MARGIN)
+        readings = []
+        for height in OCR_EXCLAMATION_HEIGHTS:
+            scale = min(1.0, height / (rows[-1] + 1 - rows[0]))
+            size = max(1, round(letters.shape[1] * scale)), max(1, round(letters.shape[0] * scale))
+            done, encoded = cv2.imencode(".png", 255 - cv2.resize(letters, size, interpolation=cv2.INTER_AREA))
+            answer = self._persistent_tsv(encoded.tobytes(), model=model, language=language, source_resolution=96) if done else None
+            if answer is not None:
+                readings.append(_moved_tsv(answer[0], scale, left - OCR_EXCLAMATION_MARGIN, top - OCR_EXCLAMATION_MARGIN))
+        words = [_tsv_words(reading) for reading in readings]
+        for index, found in enumerate(words):
+            if found and _EXCLAMATION.fullmatch(_tsv_text(readings[index])) and any(found == other for other in words[index + 1:]):
+                return _moved_tsv(readings[index], 1, 0, 0, OCR_EXCLAMATION_AGREED)
+        return None
 
     def _persistent_tsv(
         self,
@@ -1097,6 +1200,7 @@ class TesseractOcrProvider:
                 frame,
                 adaptive=self._preprocess_mode == OCR_PREPROCESS_OUTLINE_ADAPTIVE,
                 signature=getattr(self, "_mask_signature_enabled", False),
+                skip=BRIGHT if self._bright_failed else None,
             )
         return _PreparedOcrImage(
             self._preprocess_frame(frame), OCR_PREPROCESS_DEFAULT, ""
@@ -1104,7 +1208,7 @@ class TesseractOcrProvider:
 
     @classmethod
     def _preprocess_outline(
-        cls, frame: CaptureFrame, *, adaptive: bool, signature: bool = False
+        cls, frame: CaptureFrame, *, adaptive: bool, signature: bool = False, skip: InkLevel | None = None
     ) -> _PreparedOcrImage:
         """Bright glyphs next to a dark outline as white on black.
 
@@ -1115,13 +1219,17 @@ class TesseractOcrProvider:
         grayscale = cls._frame_image(frame).convertToFormat(
             QImage.Format.Format_Grayscale8
         )
+        luma = packed(grayscale)
+        level, source, found = choose_level(frame, luma, skip=skip, screen_height=frame.screen_height or 1080)
+        if source is not luma:
+            grayscale = QImage(source, frame.width, frame.height, frame.width, QImage.Format.Format_Grayscale8)
         contrasted = cls._improve_local_contrast(grayscale)
         width = contrasted.width()
         height = contrasted.height()
-        pixels = cls._grayscale_bytes(contrasted)
+        pixels = packed(contrasted)
         bright_fraction = cls._bright_fraction(pixels)
         switched_label = "no" if adaptive else ""
-        fallback = cls._bright_mask_fallback(pixels)
+        fallback = cls._bright_mask_fallback(pixels) if level in (None, BRIGHT) else ""
         # The outline test already drops bright background without a dark
         # outline, so a mostly bright frame keeps the mask; only the dark-text
         # case (nothing bright on a light background) uses the default image.
@@ -1137,17 +1245,22 @@ class TesseractOcrProvider:
                 switched_label,
             )
         threshold = OCR_OUTLINE_THRESHOLD
-        if adaptive and bright_fraction > OCR_OUTLINE_BRIGHT_BACKGROUND_FRACTION:
+        dark_level = OCR_OUTLINE_DARK_LEVEL
+        if level in (DIMMED, PLAIN, DARK):
+            threshold = level.threshold
+        elif adaptive and bright_fraction > OCR_OUTLINE_BRIGHT_BACKGROUND_FRACTION:
             threshold = OCR_OUTLINE_BRIGHT_BACKGROUND_THRESHOLD
             switched_label = "yes"
-        mask = cls._outline_mask(
+        mask = found if level in (DIMMED, PLAIN, DARK) else outline_mask(
             pixels,
             width,
             height,
             threshold=threshold,
-            dark_level=OCR_OUTLINE_DARK_LEVEL,
+            dark_level=dark_level,
             radius=OCR_OUTLINE_RADIUS,
         )
+        if level is BRIGHT:
+            mask = with_coloured_words(mask, InkChannels(frame, luma).colours(), frame.screen_height or 1080)
         masked = QImage(
             mask,
             width,
@@ -1200,64 +1313,6 @@ class TesseractOcrProvider:
         return pixels.translate(table).count(1) / len(pixels)
 
     @staticmethod
-    def _outline_mask(
-        pixels: bytes,
-        width: int,
-        height: int,
-        *,
-        threshold: int,
-        dark_level: int,
-        radius: int,
-    ) -> bytes:
-        """255 where pixel >= threshold and a pixel <= dark_level lies within
-        the (2*radius+1)^2 square around it, else 0.
-
-        Pure Python without numpy: each pixel becomes one 0/1 byte of a big
-        integer, so the square dilation of the dark map is a few byte shifts
-        and ORs (horizontal, then vertical). Rows are padded with ``radius``
-        zero bytes on both sides so horizontal shifts never cross into the
-        neighbouring row.
-        """
-        if width <= 0 or height <= 0:
-            return b""
-        radius = max(0, radius)
-        padded_width = width + 2 * radius
-        total = padded_width * height
-        full = (1 << (8 * total)) - 1
-        pad = bytes(radius)
-        dark = pixels.translate(
-            bytes(1 if value <= dark_level else 0 for value in range(256))
-        )
-        dark_value = int.from_bytes(
-            b"".join(
-                pad + dark[row * width : (row + 1) * width] + pad
-                for row in range(height)
-            ),
-            "big",
-        )
-        horizontal = dark_value
-        for shift in range(1, radius + 1):
-            horizontal |= (dark_value << (8 * shift)) | (dark_value >> (8 * shift))
-        horizontal &= full
-        dilated = horizontal
-        for shift in range(1, radius + 1):
-            step = 8 * padded_width * shift
-            dilated |= (horizontal << step) | (horizontal >> step)
-        dilated_bytes = (dilated & full).to_bytes(total, "big")
-        near_dark = b"".join(
-            dilated_bytes[row * padded_width + radius : row * padded_width + radius + width]
-            for row in range(height)
-        )
-        bright = pixels.translate(
-            bytes(1 if value >= threshold else 0 for value in range(256))
-        )
-        count = width * height
-        text = (int.from_bytes(bright, "big") & int.from_bytes(near_dark, "big")).to_bytes(
-            count, "big"
-        )
-        return text.translate(bytes(255 if value else 0 for value in range(256)))
-
-    @staticmethod
     def _bounded_upscale(image: QImage) -> QImage:
         """The default path's bounded 2x smooth upscale."""
         source_pixels = max(1, image.width() * image.height())
@@ -1288,7 +1343,7 @@ class TesseractOcrProvider:
         contrasted = cls._improve_local_contrast(grayscale)
         width = contrasted.width()
         height = contrasted.height()
-        pixels = cls._grayscale_bytes(contrasted)
+        pixels = packed(contrasted)
         fallback = cls._bright_mask_fallback(pixels)
         if fallback:
             return cls._preprocess_frame(frame), fallback
@@ -1317,19 +1372,6 @@ class TesseractOcrProvider:
                 Qt.TransformationMode.SmoothTransformation,
             ),
             "",
-        )
-
-    @staticmethod
-    def _grayscale_bytes(image: QImage) -> bytes:
-        """Tightly packed 8-bit rows, independent of QImage line padding."""
-        width = image.width()
-        height = image.height()
-        stride = image.bytesPerLine()
-        source = bytes(image.constBits())
-        if stride == width:
-            return source[: width * height]
-        return b"".join(
-            source[row * stride : row * stride + width] for row in range(height)
         )
 
     @staticmethod
@@ -1372,11 +1414,12 @@ class TesseractOcrProvider:
             tile_height = min(OCR_CONTRAST_TILE_HEIGHT, height - top)
             for left in range(0, width, OCR_CONTRAST_TILE_WIDTH):
                 tile_width = min(OCR_CONTRAST_TILE_WIDTH, width - left)
-                histogram = [0] * 256
-                for row in range(top, top + tile_height):
-                    start = row * stride + left
-                    for value in source[start : start + tile_width]:
-                        histogram[value] += 1
+                tile = b"".join(
+                    source[row * stride + left : row * stride + left + tile_width]
+                    for row in range(top, top + tile_height)
+                )
+                counted = Counter(tile)
+                histogram = [counted[value] for value in range(256)]
                 count = tile_width * tile_height
                 tail = max(1, round(count * 0.02))
                 low = TesseractOcrProvider._histogram_percentile(histogram, tail)
@@ -1525,6 +1568,8 @@ class TesseractOcrProvider:
     @staticmethod
     def _analyze_tsv(
         payload: str,
+        *,
+        english: bool = False,
     ) -> tuple[
         str,
         str,
@@ -1545,6 +1590,14 @@ class TesseractOcrProvider:
             TesseractOcrProvider._parse_tsv_detailed(payload)
         )
         tokens = [dict(token) for token in parsed_tokens]
+        if english and restore_pronoun(tokens):
+            raw_text = "\n".join(
+                " ".join(str(token["text"]) for token in line)
+                for _, line in groupby(
+                    (token for token in tokens if token["text"]),
+                    key=lambda token: (token["page"], token["block"], token["paragraph"], token["line"]),
+                )
+            )
         line_groups: dict[tuple[int, int, int, int], list[dict[str, object]]] = {}
         for token in tokens:
             token["included"] = bool(str(token["text"]).strip())

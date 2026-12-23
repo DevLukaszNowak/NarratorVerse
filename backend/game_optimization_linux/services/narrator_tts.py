@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
-import importlib.util
 import json
 import logging
 from math import isfinite
@@ -244,11 +243,15 @@ class PiperWorker(Protocol):
     def close(self) -> None: ...
 
 
+PIPER_RUNTIME_DIR = NARRATOR_COMPONENTS_DIR / "tts.piper"
+
+
+def _piper_environment() -> dict[str, str]:
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, (str(PIPER_RUNTIME_DIR), os.environ.get("PYTHONPATH"))))}
+
+
 def _piper_runtime_available() -> bool:
-    try:
-        return importlib.util.find_spec("piper") is not None
-    except (ImportError, ValueError):
-        return False
+    return (PIPER_RUNTIME_DIR / "piper" / "__init__.py").is_file()
 
 
 class PiperWorkerClient:
@@ -437,6 +440,7 @@ class PiperWorkerClient:
                 errors="replace",
                 bufsize=1,
                 close_fds=True,
+                env=_piper_environment(),
                 cwd=str(self._model_path.parent),
             )
             self._process = process
