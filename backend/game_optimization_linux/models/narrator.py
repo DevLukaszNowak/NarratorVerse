@@ -15,7 +15,10 @@ from .mangohud import validate_game_key
 
 NARRATOR_SETTINGS_SCHEMA_VERSION = 1
 NARRATOR_COMPONENT_SCHEMA_VERSION = 1
-POCKET_VOICE_ID = re.compile(r"pocket-(?:default|[0-9a-f]{64})")
+VERSE_VOICE_ID = re.compile(r"mc|verse-[0-9a-f]{24}")
+
+CAPTURE_MAX_HZ = 20
+CAPTURE_DEFAULT_HZ = 15.0
 
 
 class NarratorSourceMode(StrEnum):
@@ -173,15 +176,14 @@ class NarratorGameSettings:
     subtitle_language_mode: NarratorSubtitleLanguageMode = (
         NarratorSubtitleLanguageMode.ENGLISH_TO_POLISH
     )
+    subtitle_language_auto: bool = False
     subtitle_adapter_id: str = ""
     ocr_provider_id: str = ""
     translation_provider_id: str = ""
     translation_profile_id: str = ""
     tts_provider_id: str = ""
     voice_id: str = ""
-    f5_voice_id: str = "01"
     chatterbox_voice_id: str = "builtin"
-    supertonic_voice_id: str = "M5-02"
     volume: float = 0.85
     speech_rate: float = 1.0
     adaptive_speech_rate: bool = True
@@ -202,7 +204,7 @@ class NarratorGameSettings:
     subtitle_region_source: str = field(
         default="default", compare=False, repr=False
     )
-    capture_sampling_hz: float = 6.0
+    capture_sampling_hz: float = CAPTURE_DEFAULT_HZ
     visual_change_threshold: float = 0.08
     stabilization_ms: int = 240
     ocr_min_confidence: float = 0.62
@@ -212,17 +214,13 @@ class NarratorGameSettings:
     # Speech only: when False a leading "Name:" speaker label is not read.
     read_speaker_names: bool = False
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
-    pocket_voice_id: str = ""
+    verse_voice_id: str = ""
 
     def __post_init__(self) -> None:
-        if self.f5_voice_id not in ("01", "02"):
-            raise ValueError("f5_voice_id must be 01 or 02")
-        if not isinstance(self.chatterbox_voice_id, str) or not re.fullmatch(r"02|builtin|chatterbox-[0-9a-f]{24}", self.chatterbox_voice_id):
+        if not isinstance(self.chatterbox_voice_id, str) or not re.fullmatch(r"builtin|chatterbox-[0-9a-f]{24}", self.chatterbox_voice_id):
             raise ValueError("Nieznany głos Chatterbox")
-        if not isinstance(self.supertonic_voice_id, str) or not re.fullmatch(r"M5-02|supertonic-[0-9a-f]{24}", self.supertonic_voice_id):
-            raise ValueError("Nieznany głos Supertonic")
-        if not isinstance(self.pocket_voice_id, str) or (self.pocket_voice_id and not POCKET_VOICE_ID.fullmatch(self.pocket_voice_id)):
-            raise ValueError("Nieznany głos Pocket TTS")
+        if not isinstance(self.verse_voice_id, str) or (self.verse_voice_id and not VERSE_VOICE_ID.fullmatch(self.verse_voice_id)):
+            raise ValueError("Nieznany głos VerseTTS")
         object.__setattr__(self, "game_key", validate_game_key(self.game_key))
         if self.schema_version != NARRATOR_SETTINGS_SCHEMA_VERSION:
             raise ValueError("unsupported narrator settings schema version")
@@ -286,7 +284,7 @@ class NarratorGameSettings:
         object.__setattr__(
             self,
             "capture_sampling_hz",
-            _finite_number(self.capture_sampling_hz, "capture_sampling_hz", 1.0, 10.0),
+            _finite_number(self.capture_sampling_hz, "capture_sampling_hz", 1.0, CAPTURE_MAX_HZ),
         )
         object.__setattr__(
             self,
@@ -363,6 +361,7 @@ class NarratorGameSettings:
             subtitle_language_mode=NarratorSubtitleLanguageMode(
                 values.get("subtitle_language_mode", "english_to_polish")
             ),
+            subtitle_language_auto=bool(values.get("subtitle_language_auto", False)),
             subtitle_adapter_id=str(values.get("subtitle_adapter_id", "")),
             ocr_provider_id=str(values.get("ocr_provider_id", "")),
             translation_provider_id=str(
@@ -371,10 +370,8 @@ class NarratorGameSettings:
             translation_profile_id=str(values.get("translation_profile_id", "")),
             tts_provider_id=str(values.get("tts_provider_id", "")),
             voice_id=str(values.get("voice_id", "")),
-            f5_voice_id=values.get("f5_voice_id", "01"),
-            chatterbox_voice_id=values.get("chatterbox_voice_id", "02" if values.get("tts_provider_id") == "chatterbox-mtl-v3-vulkan" else "builtin"),
-            pocket_voice_id=values.get("pocket_voice_id", ""),
-            supertonic_voice_id=values.get("supertonic_voice_id", "M5-02"),
+            chatterbox_voice_id=values.get("chatterbox_voice_id", "builtin"),
+            verse_voice_id=values.get("verse_voice_id", ""),
             volume=values.get("volume", 0.85),
             speech_rate=values.get("speech_rate", 1.0),
             adaptive_speech_rate=values.get("adaptive_speech_rate", True),
@@ -396,7 +393,7 @@ class NarratorGameSettings:
                 if isinstance(values.get("subtitle_region"), Mapping)
                 else "default"
             ),
-            capture_sampling_hz=values.get("capture_sampling_hz", 6.0),
+            capture_sampling_hz=values.get("capture_sampling_hz", CAPTURE_DEFAULT_HZ),
             visual_change_threshold=values.get("visual_change_threshold", 0.08),
             stabilization_ms=values.get("stabilization_ms", 240),
             ocr_min_confidence=values.get("ocr_min_confidence", 0.62),
@@ -415,16 +412,15 @@ class NarratorGameSettings:
             "source_mode": self.source_mode.value,
             "capture_source": self.capture_source.value,
             "subtitle_language_mode": self.subtitle_language_mode.value,
+            "subtitle_language_auto": self.subtitle_language_auto,
             "subtitle_adapter_id": self.subtitle_adapter_id,
             "ocr_provider_id": self.ocr_provider_id,
             "translation_provider_id": self.translation_provider_id,
             "translation_profile_id": self.translation_profile_id,
             "tts_provider_id": self.tts_provider_id,
             "voice_id": self.voice_id,
-            "f5_voice_id": self.f5_voice_id,
             "chatterbox_voice_id": self.chatterbox_voice_id,
-            "pocket_voice_id": self.pocket_voice_id,
-            "supertonic_voice_id": self.supertonic_voice_id,
+            "verse_voice_id": self.verse_voice_id,
             "volume": self.volume,
             "speech_rate": self.speech_rate,
             "adaptive_speech_rate": self.adaptive_speech_rate,
@@ -508,6 +504,7 @@ class CaptureFrame:
     pixel_format: str
     pixels: bytes
     source_id: str = ""
+    screen_height: int = 0
 
     def __post_init__(self) -> None:
         if not self.session_id or self.generation < 0:
@@ -575,6 +572,7 @@ class OcrResult:
     preprocess_mask: tuple[int, int, int] | None = None
     leading_low_quality_tokens: tuple[str, ...] = ()
     trailing_low_quality_tokens: tuple[str, ...] = ()
+    text_boxes: tuple[tuple[float, float, float, float], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

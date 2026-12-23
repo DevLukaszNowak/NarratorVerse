@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pytania i odpowiedzi | NarratorVerse</title>
+<meta name="description" content="Wymagania, działanie bez internetu, filmy i transmisje z lektorem, licencja i znane ograniczenia NarratorVerse.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip-link" href="#tresc">Przejdź do treści</a>
+
+<header class="site-header">
+  <div class="container site-header-inner">
+    <a class="brand" href="./">
+      <img src="assets/logo-64.png" width="32" height="32" alt="">
+      <span>NarratorVerse</span>
+    </a>
+    <nav class="site-nav" aria-label="Główna nawigacja">
+      <ul>
+        <li><a href="./">Start</a></li>
+        <li><a href="pobieranie.html">Pobieranie</a></li>
+        <li><a href="instrukcja.html">Instrukcja</a></li>
+        <li><a href="porownanie.html">Porównanie</a></li>
+        <li><a href="faq.html" aria-current="page">Pytania</a></li>
+        <li><a href="projekt.html">Projekt</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+
+<main id="tresc">
+  <div class="page-intro">
+    <div class="container">
+      <h1>Pytania i odpowiedzi</h1>
+      <p>Najczęstsze pytania o NarratorVerse 1.0.0 i jego ograniczenia.</p>
+    </div>
+  </div>
+  <div class="container page-layout">
+    <nav class="page-toc" aria-labelledby="spis-tresci">
+      <h2 id="spis-tresci">Na tej stronie</h2>
+      <ul>
+        <li><a href="#dzialanie">Działanie i sprzęt</a></li>
+        <li><a href="#licencja">Filmy, transmisje i licencja</a></li>
+        <li><a href="#ograniczenia">Znane ograniczenia</a></li>
+      </ul>
+    </nav>
+    <article class="page-content">
+      <h2 id="dzialanie">Działanie i sprzęt</h2>
+      <details>
+        <summary>Czy program działa bez internetu?</summary>
+        <p>Tak. Po instalacji działają bez sieci głos VerseTTS, odczyt polskich i angielskich napisów oraz tłumaczenie z angielskiego. Internet jest potrzebny do instalacji i do pobrania dodatków z zakładki <strong>Modele</strong>. Obraz, dźwięk, teksty i nagrania głosu zostają na twoim komputerze.</p>
+      </details>
+      <details>
+        <summary>Jaki sprzęt jest potrzebny?</summary>
+        <p>Procesor x86_64 i Linux z Flatpakiem, PipeWire i portalem udostępniania ekranu. VerseTTS zajmuje jeden wątek procesora i około 200 MB pamięci. Karty graficznej potrzebuje tylko Chatterbox. Więcej w <a href="pobieranie.html#wymagania">wymaganiach</a>.</p>
+      </details>
+      <details>
+        <summary>Czy lektor działa też w filmach?</summary>
+        <p>Tak. Wskaż okno odtwarzacza albo przeglądarki i zaznacz napisy.</p>
+      </details>
+      <details>
+        <summary>OCR czy ASR?</summary>
+        <p>Jeśli gra ma napisy, użyj OCR. Jest dokładniejszy i szybszy. ASR służy do gier bez napisów, rozpoznaje angielski i hiszpański i jest w wersji alfa.</p>
+      </details>
+      <details>
+        <summary>Czym różnią się VerseTTS, Piper i Chatterbox?</summary>
+        <p>VerseTTS jest wbudowany i zaczyna mówić najszybciej. Piper czyta gotowymi głosami ONNX, a Chatterbox naśladuje głos z nagrania na karcie graficznej. <a href="porownanie.html">Zobacz pomiary</a>.</p>
+      </details>
+      <h2 id="licencja">Filmy, transmisje i licencja</h2>
+      <details>
+        <summary>Czy mogę zarabiać na filmach i transmisjach z lektorem?</summary>
+        <p>Tak, z wbudowanym głosem VerseTTS. Możesz zarabiać z reklam, subskrypcji, wpłat i sponsorów. Nie musisz pytać, płacić ani podawać autora. <a href="projekt.html#filmy">Szczegóły zgody</a>.</p>
+      </details>
+      <details>
+        <summary>A z głosem utworzonym z nagrania?</summary>
+        <p>Nie. Dodatek do tworzenia głosów zawiera model na licencji CC BY-NC 4.0, więc takie głosy są tylko do użytku niekomercyjnego. Do filmu, na którym zarabiasz, wybierz głos wbudowany.</p>
+      </details>
+      <details>
+        <summary>Czy mogę użyć VerseTTS w swoim programie albo grze?</summary>
+        <p>Bez zgody autora nie. VerseTTS jest na licencji PolyForm Strict 1.0.0. Reszta kodu NarratorVerse jest na MIT.</p>
+      </details>
+      <h2 id="ograniczenia">Znane ograniczenia</h2>
+      <ul>
+        <li>Bardzo krótkie okrzyki, na przykład „So…”, czasem giną. Napis pojawiający się litera po literze bywa przeczytany w dwóch częściach.</li>
+        <li>Ten sam dialog może zostać przeczytany dwa razy, gdy napis na moment zniknie z obrazu. Pomaga <strong>Blokuj ponowny odczyt</strong> w OCR.</li>
+        <li>Gdy postacie mówią szybko jedna po drugiej, lektor przyspiesza, ale może pominąć część kwestii.</li>
+        <li>Tłumaczenie działa zdanie po zdaniu. Czasem gubi krótkie wtrącenia albo rodzaj gramatyczny.</li>
+        <li>VerseTTS mówi po polsku. Angielskie nazwy czyta, ale śmiech, krzyk i warczenie brzmią jak czytany tekst.</li>
+        <li>Pierwsze odtworzenie dźwięku w sesji czasem opóźnia się nawet o 2 sekundy.</li>
+        <li>Muzyka i efekty utrudniają rozpoznawanie mowy, a dobór głosu w trybie dwóch lektorów bywa błędny.</li>
+        <li>Testy prowadzimy na Arch Linuksie z Ryzenem 5 3600 i Radeonem RX 6600 XT. Innych zestawów nie sprawdziliśmy.</li>
+      </ul>
+    </article>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container site-footer-inner">
+    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Silnik VerseTTS, modele, głosy i zależności mają własne licencje.</p>
+    <ul>
+      <li><a href="projekt.html">Projekt i licencje</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse">Kod źródłowy</a></li>
+      <li><a href="https://github.com/DevLukaszNowak/NarratorVerse/issues">Zgłoś problem</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

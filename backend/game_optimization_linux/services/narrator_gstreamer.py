@@ -11,7 +11,7 @@ import subprocess
 from threading import Event, Lock, Thread, current_thread
 import time
 
-from game_optimization_linux.models.narrator import CaptureFrame, CaptureState
+from game_optimization_linux.models.narrator import CAPTURE_MAX_HZ, CaptureFrame, CaptureState
 
 
 logger = logging.getLogger(__name__)
@@ -272,7 +272,7 @@ class GStreamerPipeWireTransport:
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
-                    timeout=3.0,
+                    timeout=10.0,
                     check=False,
                 )
             except (OSError, subprocess.TimeoutExpired) as error:
@@ -294,7 +294,7 @@ class GStreamerPipeWireTransport:
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
-                    timeout=3.0,
+                    timeout=10.0,
                     check=False,
                 )
             except (OSError, subprocess.TimeoutExpired):
@@ -366,14 +366,16 @@ class GStreamerPipeWireTransport:
                 "!",
                 "gldownload",
                 "!",
-                "videoconvert",
-                "!",
             ]
         else:
-            convert = ["videoconvert", "!"]
+            convert = []
         tail = [
             "videorate",
             "drop-only=true",
+            "!",
+            f"video/x-raw,framerate={numerator}/1",
+            "!",
+            "videoconvert",
             "!",
             f"video/x-raw,format=RGB,framerate={numerator}/1",
             "!",
@@ -403,7 +405,7 @@ class GStreamerPipeWireTransport:
             raise RuntimeError(self.message)
         if remote_fd < 0 or not target_object:
             raise ValueError("PipeWire capture needs a remote descriptor and target")
-        numerator = max(1, min(10, round(float(sampling_hz))))
+        numerator = max(1, min(CAPTURE_MAX_HZ, round(float(sampling_hz))))
         inherited_fd = os.dup(remote_fd)
         target_property = "target-object" if target_is_serial else "path"
         with self._lock:

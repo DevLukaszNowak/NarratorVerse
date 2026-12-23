@@ -1,0 +1,198 @@
+{
+ "voice_training": [
+  {
+   "url": "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl",
+   "sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+   "size": 6299353,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl",
+   "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+   "size": 536198,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/7e/cd/fe58041e9011f307c490e3e17dd48cc516448f7c698a3f2d9d9d65d7e6a8/networkx-3.7-py3-none-any.whl",
+   "sha256": "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0",
+   "size": 2142205,
+   "archive_format": "zip",
+   "archive_skip": [
+    "networkx/algorithms/tests/"
+   ]
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
+   "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+   "size": 134899,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/a9/21/9b05698b46f218fc0e118e1f8168395c65c8a2c750ae2bab54fc4bd4e0e8/markupsafe-3.0.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+   "sha256": "ccfcd093f13f0f0b7fdd0f198b90053bf7b2f02a3927a30e63f3ccc9df56b676",
+   "size": 22980,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/6c/c0/a98505f18594f1bce828bb159cec0fcf9860562f1a2c85913409fc8f3d9e/fsspec-2026.9.0-py3-none-any.whl",
+   "sha256": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+   "size": 221738,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/e0/1b/5e74289a1878e666bb4b65fe5805a04cafcac2aa5f519ef1ead67ef91c56/filelock-4.2.4-py3-none-any.whl",
+   "sha256": "301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e",
+   "size": 162475,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+   "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+   "size": 45571,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl",
+   "sha256": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+   "size": 876263,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/17/56/cf9846763395fcc7b0012b422321c94e74f8ee28c7be606bb8c80887004b/onnx-1.24.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+   "sha256": "da67a0d13099bcaf833890bc173e1a5b69687259188e8f56f7e497e2a2156c78",
+   "size": 4168355,
+   "archive_format": "zip",
+   "archive_skip": [
+    "onnx/backend/test/data/"
+   ]
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/b9/3b/06260997cdc41138e58718588a6c87d0eb342bbe0dda8a6aae91d163c384/onnxscript-0.7.2-py3-none-any.whl",
+   "sha256": "d0e7121c6a1eefd608058928e111cbdb76709f70d269ff0d07aee493bd1d13c9",
+   "size": 754215,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/00/d7/b6073ea61281ced62d52fdaef8ca68351cc08802a2f1dea72148f72c5318/onnx_ir-1.2.0-py3-none-any.whl",
+   "sha256": "4dc1fd6db7e4686ba8ac6d69768236f32ac1356fa87bc0499c670d19d661f93f",
+   "size": 197959,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/dd/9c/7e9eea3d4ef6739b34f3038b910ea42c8655e4eea372d15d7a5601fc1bc6/ml_dtypes-0.7.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+   "sha256": "5fb56999e1a03f47af5583af4089e00d04b68f87d4fadd659a5927ecd7687c3d",
+   "size": 463634,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/75/4d/b7a3fe939b2401acba4492e7b19881c001cc3de7a2e500147cb7832b880c/protobuf-7.37.1-cp310-abi3-manylinux2014_x86_64.whl",
+   "sha256": "bd78ca54d30a0569dafd4230d20891906145c06a98343e83bf71b186fca81417",
+   "size": 360691,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/48/b8/4eb427cc8d03156990360cf21e2e3f9180a8c0a0a03698c9d2dd36c54e0c/praat_parselmouth-0.4.7-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+   "sha256": "c22d9f80984e91162e3be13109637f5dfe10d2ca4d3b15edd7e782550ba627f1",
+   "size": 10749436,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl",
+   "sha256": "0f6f69701b2d38ddc412364dfb92e2e13e74960d33fa3573b4930ced626e81c7",
+   "size": 209528982,
+   "archive_format": "zip",
+   "archive_skip": [
+    "torch/include/",
+    "torch/test/",
+    "torch/bin/test_",
+    "torch/bin/protoc",
+    "torch/share/"
+   ]
+  },
+  {
+   "url": "https://github.com/DevLukaszNowak/NarratorVerse/releases/download/addons-1/versetts-voice-training-1.zip",
+   "sha256": "0f3fd4348326f392b711248b9bc72b2296bbe655c2c4c2d24c57da4221e9f601",
+   "size": 120074935,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98/wespeaker_en_voxceleb_resnet34_LM.onnx",
+   "sha256": "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
+   "size": 26530589,
+   "target": "nauka/judge.onnx"
+  },
+  {
+   "url": "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx",
+   "sha256": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+   "size": 5992913,
+   "target": "nauka/segments.onnx"
+  },
+  {
+   "url": "https://huggingface.co/Politrees/UVR_resources/resolve/929e057b81aa49bc2e6490bef8671f47b2c120f6/models/MDXNet/Kim_Vocal_2.onnx",
+   "sha256": "ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b",
+   "size": 66759214,
+   "target": "nauka/music.onnx"
+  },
+  {
+   "url": "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/deep-filter-0.5.6-x86_64-unknown-linux-musl",
+   "sha256": "70775e251eee44c0f2451a1e833326cf8bcbbe304d3e7cd12851e6fce72ef7da",
+   "size": 36417296,
+   "target": "nauka/noise",
+   "executable": true
+  },
+  {
+   "url": "https://huggingface.co/JRufer/Reverb-TTS-GGUF/resolve/180f437fe7970f1cb2a5e09bea4c168ee67899e0/reverb-tts-q8_0.gguf",
+   "sha256": "92edeef00d611151fccf6231e640f9029529d3058b447952ef0a3a58c8100b0e",
+   "size": 875481472,
+   "target": "reverb/reverb-tts-q8_0.gguf"
+  }
+ ],
+ "chatterbox": [
+  {
+   "url": "https://github.com/DevLukaszNowak/NarratorVerse/releases/download/addons-1/chatterbox-engine-1.zip",
+   "sha256": "893522c049e4033ea46ec4d8e3feaa27e20a3880da9b53212e71c5d65034a5f0",
+   "size": 18379530,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://github.com/DevLukaszNowak/NarratorVerse/releases/download/addons-1/chatterbox-t3-v3-q8_0.gguf",
+   "sha256": "9f241bf00b9c59036dc08bb0ee206d5675210720d1a9ef7a05f8e4cd12f99049",
+   "size": 604323840,
+   "target": "models/t3-v3-q8_0.gguf"
+  },
+  {
+   "url": "https://github.com/DevLukaszNowak/NarratorVerse/releases/download/addons-1/chatterbox-s3gen-mtl-q8_0.gguf",
+   "sha256": "14dc06ebad03d0edcef98f99d24a91c571599593c5e379ea0190ce15414de672",
+   "size": 827369184,
+   "target": "models/s3gen-mtl-q8_0.gguf"
+  }
+ ],
+ "voidek": [
+  {
+   "url": "https://github.com/DevLukaszNowak/NarratorVerse/releases/download/addons-1/voidek-pl-e991.onnx",
+   "sha256": "ca2ad0a22273e3850ce3def4d098f1993c2393c71584f474636afd08ab6af53b",
+   "size": 63516050,
+   "target": "voices/voidek-pl-e991.onnx"
+  },
+  {
+   "url": "https://github.com/DevLukaszNowak/NarratorVerse/releases/download/addons-1/voidek-pl-e991.onnx.json",
+   "sha256": "4b14423d0575b35bc4ace4dc83d639e9f8d0fa8eab3f238bd9597bfab50af5db",
+   "size": 5033,
+   "target": "voices/voidek-pl-e991.onnx.json"
+  }
+ ],
+ "piper": [
+  {
+   "url": "https://files.pythonhosted.org/packages/a4/29/9123b168249b8a37be150847a3853ea000d22895265e384f754ace50bb1a/piper_tts-1.7.0-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl",
+   "sha256": "72adc623b977bdbbdf3d6f6bf88d66eda7cfe2ee8e7919a74a5952acb77a339e",
+   "size": 34125913,
+   "archive_format": "zip"
+  },
+  {
+   "url": "https://files.pythonhosted.org/packages/9a/70/875f4a23bfc4731703a5835487d0d2fb999031bd415e7d17c0ae615c18b7/pathvalidate-3.3.1-py3-none-any.whl",
+   "sha256": "5263baab691f8e1af96092fa5137ee17df5bdfbd6cff1fcac4d6ef4bc2e1735f",
+   "size": 24305,
+   "archive_format": "zip"
+  }
+ ]
+}

@@ -13,7 +13,8 @@ from tempfile import TemporaryDirectory, TemporaryFile
 
 from game_optimization_linux.models.narrator import PcmAudio
 from .audio_tempo import stretch_pcm
-from .chatterbox_components import MODEL_COMPONENT, VULKAN_COMPONENT, chatterbox_component_statuses
+from .addons import CHATTERBOX_COMPONENT
+from .chatterbox_components import chatterbox_status
 
 
 CHATTERBOX_ID = "chatterbox-mtl-v3-vulkan"
@@ -114,7 +115,6 @@ class ChatterboxTtsProvider:
         self.binary = self.root / "bin/tts-cli"
         self.model = self.root / "models/t3-v3-q8_0.gguf"
         self.s3gen = self.root / "models/s3gen-mtl-q8_0.gguf"
-        self.reference = self.root / "reference/02-conditioning"
         self.custom_dir = Path(custom_dir) if custom_dir is not None else None
         self._popen = popen
         self._performance_mode = 'quality'
@@ -138,26 +138,18 @@ class ChatterboxTtsProvider:
         self._pcm_count_valid = True
         self._request_done = False
         self._stdout_closed = False
-        self._components = ()
-        self._verified_files = {}
+        self._status = None
 
-    def component_statuses(self):
-        self._components = chatterbox_component_statuses(self.root, self._environment(), self._verified_files)
-        return self._components
+    def refresh_status(self):
+        self._status = chatterbox_status(self.root, self._environment())
+        return self._status
 
     @property
     def component_issue(self):
-        if not self._components:
-            return MODEL_COMPONENT, 'Trwa sprawdzanie modelu i środowiska Chatterbox.'
-        for component in self._components:
-            if component.get('component_id') == VULKAN_COMPONENT and self._device_mode in ('cpu', 'hybrid'):
-                if component.get('cpu_message'):
-                    return VULKAN_COMPONENT, component['cpu_message']
-                if self._device_mode == 'cpu' and component.get('cpu_ready'):
-                    continue
-            if not component['installed']:
-                return component['component_id'], component['message']
-        return MODEL_COMPONENT, ''
+        if self._status is None:
+            return CHATTERBOX_COMPONENT, 'Trwa sprawdzanie Chatterboxa.'
+        problems = {'cpu': ('cpu_problem',), 'hybrid': ('cpu_problem', 'gpu_problem')}.get(self._device_mode, ('gpu_problem',))
+        return CHATTERBOX_COMPONENT, next((self._status[name] for name in problems if self._status[name]), '')
 
     @property
     def available_voice_ids(self):
@@ -166,8 +158,7 @@ class ChatterboxTtsProvider:
     @property
     def voice_choices(self):
         ready = self.available
-        choices = [{'voice_id': 'builtin', 'name': 'Głos wbudowany', 'custom': False, 'installed': ready},
-                   {'voice_id': '02', 'name': '02', 'custom': False, 'installed': ready and self._reference_available}]
+        choices = [{'voice_id': 'builtin', 'name': 'Głos wbudowany', 'custom': False, 'installed': ready}]
         if self.custom_dir is not None:
             for entry in sorted(self.custom_dir.glob('chatterbox-*')):
                 if not CUSTOM_ID.fullmatch(entry.name) or not self._has_tensors(entry):
@@ -183,26 +174,18 @@ class ChatterboxTtsProvider:
     def available(self):
         return not self.component_issue[1]
 
-    @property
-    def _reference_available(self):
-        return self._has_tensors(self.reference)
-
     @staticmethod
     def _has_tensors(path):
         return all((path / name).is_file() for name in REFERENCE_FILES)
 
     def require_component(self, voice_id):
-        if voice_id not in ("02", "builtin") and not CUSTOM_ID.fullmatch(voice_id):
+        if voice_id != "builtin" and not CUSTOM_ID.fullmatch(voice_id):
             raise ValueError("Nieznany głos Chatterbox")
         _, issue = self.component_issue
         if issue:
             raise ChatterboxComponentMissing(issue)
         if voice_id == "builtin":
             return None
-        if voice_id == "02":
-            if not self._reference_available:
-                raise RuntimeError("Brakuje próbki głosu 02.")
-            return self.reference
         if self.custom_dir is not None and self._has_tensors(self.custom_dir / voice_id):
             return self.custom_dir / voice_id
         raise RuntimeError('Wybrany głos Chatterbox został usunięty. Wybierz dostępny głos.')

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>O projekcie — NarratorVerse</title>
-<meta name="description" content="NarratorVerse rozwija Łukasz Nowak. Kod aplikacji jest dostępny na licencji MIT.">
+<meta name="description" content="NarratorVerse rozwija Łukasz Nowak. Kod aplikacji jest na licencji MIT, a silnik VerseTTS ma osobną licencję.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -24,7 +24,8 @@
         <li><a href="./">Start</a></li>
         <li><a href="pobieranie.html">Pobieranie</a></li>
         <li><a href="instrukcja.html">Instrukcja</a></li>
-        <li><a href="porownanie.html">Porównanie silników</a></li>
+        <li><a href="porownanie.html">Porównanie</a></li>
+        <li><a href="faq.html">Pytania</a></li>
         <li><a href="projekt.html" aria-current="page">Projekt</a></li>
       </ul>
     </nav>
@@ -36,7 +37,7 @@
   <div class="page-intro">
     <div class="container">
       <h1>O projekcie</h1>
-      <p>NarratorVerse rozwija Łukasz Nowak. Kod aplikacji jest dostępny na licencji MIT.</p>
+      <p>NarratorVerse rozwija Łukasz Nowak. Kod aplikacji jest na licencji MIT, a silnik VerseTTS ma osobną licencję.</p>
     </div>
   </div>
   <div class="container page-layout">
@@ -45,6 +46,8 @@
       <ul>
         <li><a href="#technologie">Technologie</a></li>
         <li><a href="#licencja">Autor i licencja</a></li>
+        <li><a href="#filmy">Filmy i transmisje</a></li>
+        <li><a href="#skladniki">Składniki innych autorów</a></li>
         <li><a href="#wsparcie">Wsparcie projektu</a></li>
       </ul>
     </nav>
@@ -53,12 +56,28 @@
       <ul>
         <li>Interfejs powstał w Svelte i TypeScript. Tauri 2 uruchamia okno, a osobny proces Python/Qt przetwarza obraz, tekst i dźwięk.</li>
         <li>Portal systemowy i PipeWire udostępniają obraz. Tesseract lub RapidOCR rozpoznają napisy, a Whisper Small lub Parakeet v3 rozpoznają mowę.</li>
-        <li>Argos Translate tłumaczy na polski. W trybie hiszpańskim przechodzi przez angielski. W projekcie jest też eksperymentalny QuickMT.</li>
-        <li>Polski głos generuje Piper, Supertonic 3 lub Chatterbox Multilingual V3. Wybór silnika i dodatkowych modeli opisuje <a href="instrukcja.html#glosy">instrukcja głosów</a>.</li>
+        <li>Argos Translate tłumaczy na polski. W trybie hiszpańskim przechodzi przez angielski.</li>
+        <li>Polski głos generuje VerseTTS. Piper i Chatterbox Multilingual V3 są dodatkami. Wybór silnika opisuje <a href="instrukcja.html#glosy">instrukcja głosów</a>.</li>
       </ul>
 
       <h2 id="licencja">Autor i licencja</h2>
-      <p>NarratorVerse tworzy <a href="https://github.com/DevLukaszNowak">Łukasz Nowak (DevVoidPL)</a>. Kod jest dostępny na <a href="https://github.com/DevLukaszNowak/NarratorVerse/blob/main/LICENSE">licencji MIT</a>. Zależności, głosy i modele mają osobne warunki. Głos Voidek dołączono w niezmienionej postaci za zgodą właściciela. Informacje o pochodzeniu plików są w <a href="https://github.com/DevLukaszNowak/NarratorVerse/tree/main/licenses">katalogu licencji</a>.</p>
+      <p>NarratorVerse tworzy <a href="https://github.com/DevLukaszNowak">Łukasz Nowak (DevVoidPL)</a>. Kod aplikacji jest na <a href="https://github.com/DevLukaszNowak/NarratorVerse/blob/main/LICENSE">licencji MIT</a>. Silnik VerseTTS ma osobną licencję, <a href="https://github.com/DevLukaszNowak/NarratorVerse/blob/main/verse/LICENSE.md">PolyForm Strict 1.0.0</a>. Prywatnie używasz go za darmo. Bez zgody autora nie wolno go sprzedawać, przerabiać, rozpowszechniać ani wkładać do innych programów.</p>
+
+      <h2 id="filmy">Filmy i transmisje</h2>
+      <p>Możesz nagrywać filmy i prowadzić transmisje, w których czyta wbudowany głos VerseTTS, publikować je i na nich zarabiać: z reklam, subskrypcji, wpłat, od sponsorów albo ze sprzedaży. Nie musisz pytać, płacić ani podawać autora.</p>
+      <p>Zgoda nie obejmuje:</p>
+      <ul>
+        <li>głosów utworzonych z nagrania, bo model w dodatku jest na licencji CC BY-NC 4.0,</li>
+        <li>sprzedaży i udostępniania silnika, modeli i głosów,</li>
+        <li>oferowania syntezy mowy jako usługi ani wbudowania jej w inny produkt,</li>
+        <li>uczenia innych modeli mowy na wygenerowanym dźwięku.</li>
+      </ul>
+      <p>Prawa do gry, muzyki i tekstu należą do ich właścicieli. Obowiązuje pełna treść zgody w pliku <a href="https://github.com/DevLukaszNowak/NarratorVerse/blob/main/licenses/NOTICE.md">NOTICE</a>.</p>
+
+      <h2 id="skladniki">Składniki innych autorów</h2>
+      <p>Biblioteki, modele i głosy mają własne warunki. Spis z autorami i źródłami jest w <a href="https://github.com/DevLukaszNowak/NarratorVerse/tree/main/licenses">katalogu licencji</a>.</p>
+      <p>Dodatek do tworzenia głosów korzysta z modelu Reverb-TTS firmy Software Mansion (CC BY-NC 4.0) i jego kodeka Higgs Audio 2:</p>
+      <blockquote lang="en"><p>Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved.</p></blockquote>
 
       <h2 id="wsparcie">Wsparcie projektu</h2>
       <p>Projekt możesz wesprzeć przez GitHub Sponsors.</p>
@@ -72,7 +91,7 @@
 
 <footer class="site-footer">
   <div class="container site-footer-inner">
-    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Modele, głosy i zależności mają własne licencje.</p>
+    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Silnik VerseTTS, modele, głosy i zależności mają własne licencje.</p>
     <ul>
       <li><a href="projekt.html">Projekt i licencje</a></li>
       <li><a href="https://github.com/DevLukaszNowak/NarratorVerse">Kod źródłowy</a></li>

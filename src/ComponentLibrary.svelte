@@ -42,8 +42,11 @@
  function nameOf(id:string){return components.find(item=>item.component_id===id)?.name||id;}
  function show(id:string){document.getElementById('component-'+id)?.scrollIntoView({behavior:'smooth',block:'center'});}
  function size(item:Component){
-  if(item.installed_size_bytes!=null)return u.installedSize+': '+mib(item.installed_size_bytes);
-  if(item.download_size_bytes!=null)return u.downloadSize+': '+mib(item.download_size_bytes);
+  const sizes=[
+   !item.installed&&item.download_size_bytes!=null?u.downloadSize+': '+mib(item.download_size_bytes):'',
+   item.installed_size_bytes!=null?(item.installed?u.installedSize:u.unpackedSize)+': '+mib(item.installed_size_bytes):''
+  ].filter(Boolean);
+  if(sizes.length)return sizes.join(' · ');
   return u.unknownSize;
  }
 </script>
@@ -62,7 +65,6 @@
    <section class="panel component-group" aria-labelledby={'component-group-'+group.id}>
     <h2 id={'component-group-'+group.id}>{group.title}</h2>
     {#each group.items as c (c.component_id)}
-     {@const pocket=c.component_id==='tts.pocket'}
      {@const running=componentJob===c.component_id}
      {@const state=running?'installing':c.state}
      <article id={'component-'+c.component_id} class="component-row" aria-labelledby={'component-name-'+c.component_id}>
@@ -75,7 +77,7 @@
        <div class="button-row">
         <span class="badge" class:warning={warning.has(state)}>{label(state,t)}</span>
         {#if c.origin!=='bundled'||c.installable||c.managed}
-         <button type="button" class:primary={!c.managed} disabled={!c.installable||operationBlocked} on:click={()=>run(c,c.managed?'repair':'install')}><Icon name={c.managed?'refresh':'download'}/>{pocket?(c.managed?'Włącz ponownie':'Włącz'):c.managed?t.repair:t.install}</button>
+         <button type="button" class:primary={!c.managed} disabled={!c.installable||operationBlocked} on:click={()=>run(c,c.managed?'repair':'install')}><Icon name={c.managed?'refresh':'download'}/>{c.managed?t.repair:t.install}</button>
         {/if}
        </div>
       </div>
@@ -85,7 +87,7 @@
         <div class="button-row"><button type="button" class="link" on:click={()=>show(id)}><Icon name="components"/>Pokaż: {nameOf(id)}</button></div>
        {/each}
       {/if}
-      {#if running&&!pocket}
+      {#if running}
        <div class="download">
         <progress max={download?.total||1} value={download?.bytes||0} aria-label={'Postęp: '+c.name}></progress>
         {#if download?.status}<p class="hint" role="status">{download.status}</p>{/if}
@@ -107,7 +109,7 @@
        {#if c.managed}
         <div class="button-row">
          <button type="button" disabled={operationBlocked} on:click={()=>run(c,'verify')}><Icon name="shield"/>{t.verify}</button>
-         <button type="button" class="danger" disabled={operationBlocked} on:click={()=>run(c,'remove')}><Icon name="trash"/>{pocket?'Wyłącz':t.remove}</button>
+         <button type="button" class="danger" disabled={operationBlocked} on:click={()=>run(c,'remove')}><Icon name="trash"/>{t.remove}</button>
         </div>
        {:else if c.origin==='bundled'}
         <p class="hint">Element pakietu aplikacji. Stan sprawdzisz przyciskiem Odśwież.</p>

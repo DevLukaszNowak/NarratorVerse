@@ -19,6 +19,9 @@ from typing import Protocol
 import unicodedata
 from uuid import uuid4
 
+import cv2
+import numpy
+
 from game_optimization_linux.models.narrator import (
     CaptureFrame,
     CaptureState,
@@ -36,7 +39,9 @@ from game_optimization_linux.models.narrator import (
 
 from .narrator_pcm_stream import PcmStream
 from .narrator_capture import CaptureRequest, ScreenCaptureProvider
+from .narrator_interjections import drop_clicks
 from .narrator_ocr import OCR_STRONG_LINE_CONFIDENCE, image_veto_shadow_enabled
+from .narrator_text_mask import SubtitlePresence, TextMask
 from .narrator_persistence import TranslationCache
 from .narrator_adaptive_rate import AdaptiveSpeechRate
 from .narrator_translation import translation_available
@@ -48,6 +53,9 @@ OCR_STABLE_OBSERVATIONS = 2
 OCR_SIMILARITY_THRESHOLD = 0.88
 OCR_STABILITY_WINDOW_SECONDS = 1.25
 OCR_DECISION_HISTORY_LIMIT = 20
+INSTANT_CONFIRM_CONFIDENCE = 0.88
+INSTANT_CONFIRM_TOKEN_CONFIDENCE = 0.60
+INSTANT_CONFIRM_SECONDS = 0.05
 # The last line read, re-read with an OCR slip: keys (identity without spaces)
 # of at least OCR_DUPLICATE_MIN_KEY_LENGTH characters that differ by at most
 # OCR_DUPLICATE_MAX_EDITS added, removed or changed characters.
@@ -149,6 +157,7 @@ def normalize_subtitle(text: str) -> str:
 
 
 _EDGE_SYMBOLS = "|│¦_=+<>*"
+_TRAILING_DASHES = re.compile(r"(?<=[.!?…])(?:\s+[-–—~_]+)+$")
 _COMPARE_WORD_SPLIT = re.compile(r"[^0-9a-ząćęłńóśźż]+")
 _NEGATION_WORDS = frozenset(
     {"nie", "bez", "brak", "no", "not", "never", "cannot", "cant", "dont", "wont"}
@@ -603,7 +612,7 @@ def _trim_symbolic_edges(text: str) -> str:
         value = value[1:].lstrip()
     while value and value[-1] in _EDGE_SYMBOLS:
         value = value[:-1].rstrip()
-    return value
+    return _TRAILING_DASHES.sub("", value)
 
 
 def _is_proven_mixed_noise(token: str) -> bool:
@@ -1115,6 +1124,8 @@ def _line_edge_indices(lines: tuple[str, ...], word_count: int) -> set[int]:
 
 def _cluster_representative(
     variants: list[tuple[str, float, tuple[str, ...]]],
+    *,
+    english: bool = False,
 ) -> tuple[str, tuple[str, ...]]:
     """Token-voted consensus text built only from whole observed tokens.
 
@@ -1145,6 +1156,8 @@ def _cluster_representative(
             if other_index != index
         ) / (len(texts) - 1)
         score = agreement * 0.6 + max(0.0, quality) * 0.4
+        if english:
+            score += 0.1 * sum(core == "I" for _lead, core, _trail in tokenized[index])
         if score > best_score:
             pivot_index, best_score = index, score
     pivot = tokenized[pivot_index]
@@ -1285,6 +1298,8 @@ def _cluster_representative(
 
     def removable_edge(entry: tuple[str, str, str, bool]) -> bool:
         lead, core, trail, is_confirmed = entry
+        if english and core == "I":
+            return False
         return not is_confirmed and _structural_token(core, lead + core + trail)
 
     while len(result) > 1 and removable_edge(result[0]):
@@ -1734,6 +1749,24 @@ class _TtsStageResult:
     streamed: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class _SubtitleReading:
+    result: OcrResult
+    mask: TextMask
+    timestamp: float
+
+    @property
+    def certain(self) -> bool:
+        result = self.result
+        return (
+            result.confidence is not None
+            and result.confidence >= INSTANT_CONFIRM_CONFIDENCE
+            and (result.minimum_token_confidence or 0.0) >= INSTANT_CONFIRM_TOKEN_CONFIDENCE
+            and not result.leading_low_quality_tokens
+            and not result.trailing_low_quality_tokens
+        )
+
+
 class SubtitleTextGate:
     """Reject implausible OCR and require bounded, quality-ranked consensus."""
 
@@ -1774,6 +1807,10 @@ class SubtitleTextGate:
         return self._needs_confirmation
 
     @property
+    def has_candidate(self) -> bool:
+        return bool(self._candidate_text)
+
+    @property
     def canonical_text(self) -> str:
         return self._accepted_text
 
@@ -1781,6 +1818,10 @@ class SubtitleTextGate:
         self._accepted_text = text
         self._accepted_identity = subtitle_identity(text)
         self._accepted_lines = lines
+
+    def end_episode(self) -> None:
+        self._clear(no_subtitle=True)
+        self._absence_streak = 0
 
     def interrupt_observation(self) -> None:
         self._clear(no_subtitle=False)
@@ -1802,6 +1843,7 @@ class SubtitleTextGate:
         absence_confirmable: bool = True,
         defer_acceptance: bool = False,
         known_reading: Callable[[str, bool], bool] | None = None,
+        image_changed: bool = False,
     ) -> OcrGateObservation:
         raw = str(text if raw_text is None else raw_text)
         previous_candidate = self._candidate_text
@@ -1921,7 +1963,8 @@ class SubtitleTextGate:
         )
         recovering_speaker = bool(_ocr_speaker_words(filtered) and not _ocr_speaker_words(self._accepted_text))
         same_dialogue = (self._accepted_identity and not recovering_speaker
-                         and not _dialogue_conflict(filtered, self._accepted_text))
+                         and not _dialogue_conflict(filtered, self._accepted_text)
+                         and not (image_changed and _opposite_meaning(filtered, self._accepted_text)))
         appended_line = line_extension and len(observed_lines) > len(self._accepted_lines)
         matches_canonical = same_dialogue and (
             _same_episode_variant(filtered, self._accepted_text, source_language=self._source_language)
@@ -2118,7 +2161,7 @@ class SubtitleTextGate:
             )
 
         accepted, accepted_lines = _cluster_representative(
-            self._candidate_variants
+            self._candidate_variants, english=self._source_language == "en"
         )
         accepted = accepted or self._candidate_text
         accepted_count = self._candidate_count
@@ -2905,11 +2948,31 @@ class _EpisodeVariant:
     quality: float | None
 
 
+_CONTRACTED_NOT = re.compile(r"\b((?:do|does|did|is|are|was|were|has|have|had|wo|ca|could|should|would|must|ai))n['’]?t\b")
+_DECISIVE_WORDS = {"not", "no", "never", "yes", "nie", "tak", "nigdy", "sí", "nunca"}
+
+
+def _decisive(text: str) -> list[str]:
+    words = re.findall(r"\w+", _CONTRACTED_NOT.sub(r"\1 not", text.casefold()))
+    return [word for word in words if word in _DECISIVE_WORDS or word.isdigit()]
+
+
+def _opposite_meaning(first: str, second: str) -> bool:
+    """Lines a word apart, as "I can do it." and "I can't do it.", are never readings of one another."""
+    return _decisive(first) != _decisive(second)
+
+
+def _continues_typing(shown: str, text: str) -> bool:
+    """A line caught while its first word was still being typed."""
+    return (text.casefold().startswith(shown.casefold().rstrip(" .,'’-…")) and len(shown.split()) == 1
+            and len(text.split()) >= 3)
+
+
 class PhraseDeduplicator:
     """Speak each subtitle once until a shared, confirmed disappearance."""
 
-    def __init__(self, *, beta2_cooldown: bool = False, source_language: str = "en") -> None:
-        self._beta2_cooldown = beta2_cooldown
+    def __init__(self, *, exact_cooldown: bool = False, source_language: str = "en") -> None:
+        self._exact_cooldown = exact_cooldown
         self._source_language = source_language
         self._spoken_at: dict[str, float] = {}
         self._episode_speaker: tuple[str, ...] = ()
@@ -2958,6 +3021,7 @@ class PhraseDeduplicator:
         quality: float | None = None,
         appended_line: bool = False,
         absence_confirmable: bool = True,
+        correction_similarity: float | None = None,
     ) -> str | None:
         normalized = _drop_proven_noise_tokens(_trim_symbolic_edges(text))
         identity = subtitle_identity(normalized)
@@ -2987,19 +3051,31 @@ class PhraseDeduplicator:
                 self._episode_variants.insert(0, _EpisodeVariant(normalized, identity, quality))
                 del self._episode_variants[_EPISODE_MAX_VARIANTS:]
                 return addition
+            if correction_similarity == 0.0 and _continues_typing(self._canonical_text, normalized):
+                self._episode_identity = identity
+                self._canonical_text = normalized
+                self._remember_variant(normalized, identity, quality)
+                return normalized
             # The subtitle never disappeared: compare against every reading of
             # this episode, not only the last one, so full -> cut -> full or
             # full -> misread -> full cannot open a second episode.
-            reason = self._episode_match(normalized)
+            reason = "" if correction_similarity != 0.0 and _opposite_meaning(normalized, self._canonical_text) else self._episode_match(normalized)
             if reason:
                 if len(speaker) > len(self._episode_speaker):
                     self._episode_speaker = speaker
                 self._remember_variant(normalized, identity, quality)
                 self.last_rejection_reason = reason
                 return None
-        if self._beta2_cooldown:
-            # Timer branch copied from v2.0.0-beta PhraseDeduplicator.accept.
-            # Keep the current episode matching unchanged for an isolated A/B.
+            if (
+                correction_similarity is not None
+                and not (correction_similarity and _opposite_meaning(normalized, self._canonical_text))
+                and metrics.char_similarity >= correction_similarity
+                and re.findall(r"\d+", identity) == re.findall(r"\d+", self._episode_identity)
+            ):
+                self._remember_variant(normalized, identity, quality)
+                self.last_rejection_reason = "active_episode_same_image"
+                return None
+        if self._exact_cooldown:
             expired = [
                 spoken_identity
                 for spoken_identity, spoken_at in self._spoken_at.items()
@@ -3102,7 +3178,7 @@ class PhraseDeduplicator:
             del self._episode_variants[1:len(self._episode_variants) - _EPISODE_MAX_VARIANTS + 1]
 
     def mark_spoken(self, text: str, *, now: float) -> None:
-        if self._beta2_cooldown:
+        if self._exact_cooldown:
             identity = subtitle_identity(text)
             if identity:
                 self._spoken_at[identity] = now
@@ -3213,6 +3289,9 @@ class _ImageVetoShadow:
         return suffix
 
 
+HALVED_SCREEN_HEIGHT = 1800
+
+
 def crop_frame(frame: CaptureFrame, region: object) -> CaptureFrame:
     channels_by_format = {
         "rgba8888": 4,
@@ -3232,6 +3311,12 @@ def crop_frame(frame: CaptureFrame, region: object) -> CaptureFrame:
         start = (y + row) * frame.stride + x * channels
         target = row * output_stride
         output[target : target + output_stride] = source[start : start + output_stride]
+    screen_height = frame.screen_height or frame.height
+    if screen_height >= HALVED_SCREEN_HEIGHT and min(width, height) >= 8:
+        pixels = numpy.frombuffer(output, numpy.uint8).reshape(height, width, channels)
+        width, height, screen_height = width // 2, height // 2, screen_height // 2
+        output_stride = width * channels
+        output = cv2.resize(pixels, (width, height), interpolation=cv2.INTER_AREA).tobytes()
     return CaptureFrame(
         session_id=frame.session_id,
         generation=frame.generation,
@@ -3242,6 +3327,7 @@ def crop_frame(frame: CaptureFrame, region: object) -> CaptureFrame:
         pixel_format=frame.pixel_format,
         pixels=bytes(output),
         source_id=frame.source_id,
+        screen_height=screen_height,
     )
 
 
@@ -3447,11 +3533,11 @@ class NarratorPipeline:
         tts_executor: Executor | None = None,
         ocr_providers: tuple[OcrProvider, ...] = (),
         clock: Callable[[], float] = time.monotonic,
-        beta2_cooldown: bool = False,
+        exact_cooldown: bool = False,
         diagnostic: Callable[..., None] | None = None,
         bypass_translation_cache: bool = False,
     ) -> None:
-        self._beta2_cooldown = beta2_cooldown
+        self._exact_cooldown = exact_cooldown
         self._diagnostic = diagnostic
         self._bypass_translation_cache = bypass_translation_cache
         self.capture = capture
@@ -3500,8 +3586,12 @@ class NarratorPipeline:
         self._last_single_word_playback: _SingleWordPlayback | None = None
         self._recent_playback: deque[_RecentPlayback] = deque(maxlen=16)
         self._stabilizer = SubtitleRegionStabilizer()
+        self._presence = SubtitlePresence()
+        self._translation_prepare_future: Future[object] | None = None
+        self._translation_prepare_language = ""
+        self._last_reading: _SubtitleReading | None = None
         self._text_gate = SubtitleTextGate()
-        self._deduplicator = PhraseDeduplicator(beta2_cooldown=self._beta2_cooldown)
+        self._deduplicator = PhraseDeduplicator(exact_cooldown=self._exact_cooldown)
         self._adaptive_rate = AdaptiveSpeechRate()
         self._veto_shadow: _ImageVetoShadow | None = None
         self._ocr_rejection_counts: dict[str, int] = {}
@@ -3520,7 +3610,6 @@ class NarratorPipeline:
         self._request_active = False
         self._pending_frame: CaptureFrame | None = None
         self._pending_frame_stabilization_ms = 0.0
-        self._pending_frame_visual_decision = ""
         self._last_sampled_at: float | None = None
         self._first_visible_frame_timestamp: float | None = None
         self._inactive_since: float | None = None
@@ -3840,12 +3929,14 @@ class NarratorPipeline:
             self._empty_ocr_since = None
             self._empty_ocr_digest = None
             self._stabilizer = SubtitleRegionStabilizer()
+            self._presence = SubtitlePresence()
+            self._last_reading = None
             self._text_gate = SubtitleTextGate(
                 min_confidence=settings.ocr_min_confidence,
                 source_language=settings.subtitle_language_mode.source_language,
             )
             self._deduplicator = PhraseDeduplicator(
-                beta2_cooldown=self._beta2_cooldown,
+                exact_cooldown=self._exact_cooldown,
                 source_language=settings.subtitle_language_mode.source_language,
             )
             self._veto_shadow = (
@@ -3861,7 +3952,6 @@ class NarratorPipeline:
             self._request_active = False
             self._pending_frame = None
             self._pending_frame_stabilization_ms = 0.0
-            self._pending_frame_visual_decision = ""
             self._last_sampled_at = None
             self._first_visible_frame_timestamp = None
             self._inactive_since = None
@@ -3891,7 +3981,7 @@ class NarratorPipeline:
             )
             self._emit(NarratorSessionStatus.STARTING)
             self._trace("session_started", settings=settings.to_dict(),
-                        beta2_cooldown=self._beta2_cooldown,
+                        exact_cooldown=self._exact_cooldown,
                         cooldown_ms=settings.duplicate_cooldown_ms,
                         translation_provider=self.translator.provider_id,
                         bypass_translation_cache=self._bypass_translation_cache)
@@ -3910,18 +4000,8 @@ class NarratorPipeline:
                 self._ocr_prepare_future.add_done_callback(
                     self._ocr_preparation_finished
                 )
-            prepare_tts = getattr(self.tts, "prepare", None)
-            if callable(prepare_tts):
-                self._tts_prepare_started_at = self._clock()
-                self._tts_prepare_future = self._tts_executor.submit(
-                    prepare_tts, settings.voice_id,
-                    **({'expected_epoch': self.tts.request_epoch()}
-                       if getattr(self.tts, 'supports_request_epochs', False) is True else {})
-                )
-                self._tts_futures.add(self._tts_prepare_future)
-                self._tts_prepare_future.add_done_callback(
-                    self._tts_preparation_finished
-                )
+            self._prepare_voice(settings)
+            self.prepare_translation()
             request = CaptureRequest(
                 session_id=self._session_id,
                 game_key=settings.game_key,
@@ -3935,6 +4015,43 @@ class NarratorPipeline:
             state_callback=self._capture_state_changed,
         )
         return self.snapshot
+
+    def prepare_translation(self) -> None:
+        with self._lock:
+            settings = self._settings
+            prepare = getattr(self.translator, "prepare", None)
+            pending = self._translation_prepare_future
+            language = settings.subtitle_language_mode.source_language if settings is not None else ""
+            if (
+                settings is None
+                or not callable(prepare)
+                or settings.subtitle_language_mode is NarratorSubtitleLanguageMode.POLISH
+                or (pending is not None and not pending.done() and self._translation_prepare_language == language)
+            ):
+                return
+            self._translation_prepare_language = language
+            self._translation_prepare_future = self._executor.submit(prepare, language)
+            self._translation_prepare_future.add_done_callback(self._translation_preparation_finished)
+
+    def _translation_preparation_finished(self, future: Future[object]) -> None:
+        if not future.cancelled() and future.exception() is not None:
+            logger.info("Narrator translation warm-up did not complete: %s", future.exception())
+        if self._settings is None:
+            self.translator.cancel()
+
+    def _prepare_voice(self, settings):
+        prepare_tts = getattr(self.tts, "prepare", None)
+        if callable(prepare_tts):
+            self._tts_prepare_started_at = self._clock()
+            self._tts_prepare_future = self._tts_executor.submit(
+                prepare_tts, settings.voice_id,
+                **({'expected_epoch': self.tts.request_epoch()}
+                   if getattr(self.tts, 'supports_request_epochs', False) is True else {})
+            )
+            self._tts_futures.add(self._tts_prepare_future)
+            self._tts_prepare_future.add_done_callback(
+                self._tts_preparation_finished
+            )
 
     def _validated_settings(
         self, settings: NarratorGameSettings
@@ -4035,7 +4152,6 @@ class NarratorPipeline:
             self._request_active = False
             self._pending_frame = None
             self._pending_frame_stabilization_ms = 0.0
-            self._pending_frame_visual_decision = ""
             self._first_visible_frame_timestamp = None
             if self._ocr_future is not None:
                 self._ocr_future.cancel()
@@ -4144,7 +4260,7 @@ class NarratorPipeline:
                 self._preview_state_callback = None
                 self._preview_game_key = ""
                 preview_callback(frame)
-            sampling_interval = 1.0 / settings.capture_sampling_hz
+            sampling_interval = 0.6 / settings.capture_sampling_hz
             if (
                 self._last_sampled_at is not None
                 and frame.timestamp_monotonic >= self._last_sampled_at
@@ -4186,38 +4302,12 @@ class NarratorPipeline:
                 }
             capture_ms = max(0.0, (self._clock() - started) * 1000.0)
             stabilization_started = self._clock()
-            if self._text_gate.needs_confirmation:
-                stable = cropped
-                visual_decision = "text_confirmation"
-                visual_difference = None
-            else:
-                consider_for_ocr = getattr(
-                    self._stabilizer, "consider_for_ocr", None
-                )
-                if callable(consider_for_ocr):
-                    stable = consider_for_ocr(
-                        cropped,
-                        threshold=settings.visual_change_threshold,
-                    )
-                    visual_decision = str(
-                        getattr(self._stabilizer, "last_decision", "unknown")
-                    )
-                    visual_difference = getattr(
-                        self._stabilizer, "last_localized_difference", None
-                    )
-                else:
-                    # Compatibility for lightweight test/provider stabilizers.
-                    stable = self._stabilizer.consider(
-                        cropped,
-                        threshold=settings.visual_change_threshold,
-                        stabilization_seconds=settings.stabilization_ms / 1000.0,
-                    )
-                    visual_decision = "legacy_stabilizer"
-                    visual_difference = None
+            self._presence.observe(cropped, cropped.screen_height)
+            stable, visual_decision, visual_difference = self._frame_for_ocr(cropped, settings)
             stabilization_ms = max(
                 0.0, (self._clock() - stabilization_started) * 1000.0
             )
-            if stable is None:
+            if stable is None and not self._request_active:
                 self._snapshot = replace(
                     self._snapshot,
                     frame_acquisition_ms=frame_acquisition_ms,
@@ -4229,19 +4319,6 @@ class NarratorPipeline:
                     last_visual_change_score=visual_difference,
                 )
                 return
-            logger.debug(
-                "Narrator subtitle ROI observation source=%s size=%dx%d "
-                "decision=%s localized_difference=%s sent_to_ocr=true",
-                stable.source_id or "unknown",
-                stable.width,
-                stable.height,
-                visual_decision,
-                (
-                    f"{visual_difference:.4f}"
-                    if visual_difference is not None
-                    else "none"
-                ),
-            )
             self._snapshot = replace(
                 self._snapshot,
                 frame_acquisition_ms=frame_acquisition_ms,
@@ -4261,15 +4338,42 @@ class NarratorPipeline:
                             self._snapshot.dropped_capture_coalesced + 1
                         ),
                 )
-                self._pending_frame = stable
+                self._pending_frame = cropped
                 self._pending_frame_stabilization_ms = stabilization_ms
-                self._pending_frame_visual_decision = visual_decision
                 return
+            logger.debug(
+                "Narrator subtitle ROI observation source=%s size=%dx%d "
+                "decision=%s localized_difference=%s sent_to_ocr=true",
+                stable.source_id or "unknown",
+                stable.width,
+                stable.height,
+                visual_decision,
+                (
+                    f"{visual_difference:.4f}"
+                    if visual_difference is not None
+                    else "none"
+                ),
+            )
             self._start_ocr(
                 stable,
                 stabilization_ms=stabilization_ms,
                 visual_decision=visual_decision,
             )
+
+    def _frame_for_ocr(
+        self, frame: CaptureFrame, settings: NarratorGameSettings
+    ) -> tuple[CaptureFrame | None, str, float | None]:
+        decision = self._presence.decide(
+            frame.timestamp_monotonic,
+            confirming=self._text_gate.needs_confirmation,
+            candidate=self._text_gate.has_candidate,
+        )
+        difference = None
+        if not decision and self._presence.blank and self._presence.rested(frame.timestamp_monotonic):
+            stable = self._stabilizer.consider_for_ocr(frame, threshold=settings.visual_change_threshold)
+            decision = self._stabilizer.last_decision if stable is not None else ""
+            difference = self._stabilizer.last_localized_difference
+        return (frame if decision else None), decision or "unchanged", difference
 
     def drain_events(self) -> list[NarratorEvent]:
         events: list[NarratorEvent] = []
@@ -4353,6 +4457,7 @@ class NarratorPipeline:
         *,
         stabilization_ms: float = 0.0,
         visual_decision: str = "",
+        mask: TextMask | None = None,
     ) -> None:
         settings = self._settings
         if settings is None:
@@ -4370,6 +4475,17 @@ class NarratorPipeline:
         )
         self._emit(NarratorSessionStatus.OCR)
         language = settings.subtitle_language_mode.source_language
+        mask = mask or self._presence.current
+        reading = self._last_reading
+        confirmed = (
+            reading is not None
+            and visual_decision == "text_confirmation"
+            and self._text_gate.has_candidate
+            and reading.certain
+            and frame.timestamp_monotonic - reading.timestamp >= INSTANT_CONFIRM_SECONDS
+            and self._presence.confirms(reading.mask, mask, reading.result.text_boxes)
+        )
+        self._presence.reading_started(mask, frame.timestamp_monotonic)
         logger.debug(
             "Narrator OCR ROI received request=%d generation=%d source=%s "
             "language=%s size=%dx%d frame_timestamp=%.6f",
@@ -4381,9 +4497,11 @@ class NarratorPipeline:
             frame.height,
             frame.timestamp_monotonic,
         )
-        future = self._executor.submit(
-            self.ocr.recognize, frame, language=language
-        )
+        if confirmed:
+            future = Future()
+            future.set_result(reading.result)
+        else:
+            future = self._executor.submit(self.ocr.recognize, frame, language=language)
         self._ocr_future = future
         future.add_done_callback(
             lambda completed: self._ocr_finished(
@@ -4394,6 +4512,7 @@ class NarratorPipeline:
                 stabilization_ms=stabilization_ms,
                 visual_decision=visual_decision,
                 frame_digest=blake2b(frame.pixels, digest_size=16).digest(),
+                mask=mask,
             )
         )
 
@@ -4407,6 +4526,7 @@ class NarratorPipeline:
         stabilization_ms: float,
         visual_decision: str,
         frame_digest: bytes | None = None,
+        mask: TextMask | None = None,
     ) -> None:
         with self._lock:
             settings = self._settings
@@ -4464,11 +4584,17 @@ class NarratorPipeline:
                 trailing_low_quality_tokens=result.trailing_low_quality_tokens,
                 frame_had_text=frame_had_text,
                 absence_confirmable=absence_confirmable,
-                defer_acceptance=not self._beta2_cooldown,
-                known_reading=None if self._beta2_cooldown else self._deduplicator.is_known_reading,
+                defer_acceptance=not self._exact_cooldown,
+                known_reading=None if self._exact_cooldown else self._deduplicator.is_known_reading,
+                image_changed=mask is not None and self._presence.required_similarity(mask) != 0.0,
+            )
+            self._presence.reading_finished(credible=observation.credible)
+            self._last_reading = (
+                _SubtitleReading(result, mask, frame_timestamp) if mask is not None else None
             )
             disappeared = observation.reason_code == "confirmed_disappearance"
             if disappeared:
+                self._presence.ended()
                 reset_stabilizer = getattr(self._stabilizer, "reset", None)
                 if callable(reset_stabilizer):
                     reset_stabilizer()
@@ -4600,12 +4726,16 @@ class NarratorPipeline:
                     cooldown_seconds=settings.duplicate_cooldown_ms / 1000.0,
                     quality=observation.quality_score,
                     appended_line=observation.appended_line,
+                    correction_similarity=self._presence.required_similarity(mask) if mask is not None else None,
                 )
                 if observation.accepted_text
                 else None
             )
+            self._presence.reading_judged(repeated=phrase is None and observation.credible, pending=self._text_gate.has_candidate)
+            if phrase is not None and mask is not None:
+                self._presence.accepted(mask, result.text_boxes)
             if (
-                not self._beta2_cooldown
+                not self._exact_cooldown
                 and observation.accepted_text
                 and (phrase is not None or self._deduplicator.canonical_text != canonical_before)
             ):
@@ -4901,6 +5031,7 @@ class NarratorPipeline:
                 return
             if not any(_is_latin_letter(character) for character in phrase):
                 self._first_visible_frame_timestamp = None
+                self._trace("dialogue_dropped", phrase_id=request_id, reason="no_latin_text")
                 self._update_ocr_decision(request_id, decision="accepted_no_latin_text")
                 self._emit(NarratorSessionStatus.LISTENING, detected_text=phrase)
                 self._finish_ocr_request()
@@ -4955,6 +5086,9 @@ class NarratorPipeline:
                 frame_digest=frame_digest,
                 episode_text=self._deduplicator.canonical_text if settings.repeat_guard_enabled else "",
             )
+            self._trace("dialogue_entered", phrase_id=request_id, first_frame=first_visible_frame_timestamp,
+                        accepted_at=accepted_at, ocr_ms=timing.ocr_ms, queue_depth=len(self._narration_queue),
+                        stabilization_ms=stabilization_dedup_ms)
             if (self._narration_busy or self._narration_queue
                     or (timing.is_continuation and self._pending_audio_predecessor(timing))):
                 if (timing.is_continuation and self._narration_queue
@@ -5253,6 +5387,7 @@ class NarratorPipeline:
         if speech_text and not settings.read_speaker_names:
             speech_text = strip_speaker_label(speech_text)
         speech_text = strip_stage_directions(speech_text, preserve_emphasis=settings.shorten_repetitions)
+        speech_text = drop_clicks(speech_text)
         self._trace("tts_filtered", phrase_id=work_id, input_text=spoken_text,
                     text=speech_text, bypassed=translation_status == "bypassed",
                     shorten_repetitions=settings.shorten_repetitions,
@@ -5428,7 +5563,7 @@ class NarratorPipeline:
                     if cancelled():
                         raise RuntimeError("Speech request cancelled")
                     if sample_rate != 24000:
-                        raise ValueError("Unexpected Pocket PCM rate")
+                        raise ValueError("Unexpected PCM rate")
                     first = stream.total_bytes == 0
                     stream.append(chunk)
                     if first:
@@ -5661,6 +5796,7 @@ class NarratorPipeline:
             self._latest_audio_started_at = now
             self._trace("playback_started", phrase_id=request_id,
                         source_text=source_text, audio_queue_wait_ms=elapsed_ms,
+                        first_frame_to_speech_ms=max(0.0, (now - timing.first_visible_frame_timestamp) * 1000),
                         accepted_to_speech_ms=max(0.0, (now - timing.accepted_at) * 1000),
                         recognized_to_speech_ms=(max(0.0, (now - timing.recognized_at) * 1000)
                                                  if timing.recognized_at is not None else None),
@@ -5841,10 +5977,13 @@ class NarratorPipeline:
             return
         frame = self._pending_frame
         stabilization_ms = self._pending_frame_stabilization_ms
-        visual_decision = self._pending_frame_visual_decision
         self._pending_frame = None
         self._pending_frame_stabilization_ms = 0.0
-        self._pending_frame_visual_decision = ""
+        if self._settings is None:
+            return
+        frame, visual_decision, _ = self._frame_for_ocr(frame, self._settings)
+        if frame is None:
+            return
         self._start_ocr(
             frame,
             stabilization_ms=stabilization_ms,
@@ -6047,7 +6186,6 @@ class NarratorPipeline:
         self._request_active = False
         self._pending_frame = None
         self._pending_frame_stabilization_ms = 0.0
-        self._pending_frame_visual_decision = ""
         self._first_visible_frame_timestamp = None
         self._settings = None
 
@@ -6063,9 +6201,10 @@ class NarratorPipeline:
         except (TypeError, ValueError):
             return None
 
-    def _cancel_provider_work(self, *, cancel_tts: bool = True) -> None:
-        providers = (self.ocr, self.translator, self.tts) if cancel_tts else (self.ocr, self.translator)
-        for provider in providers:
+    def _cancel_provider_work(self, *, keep: tuple[object, ...] = ()) -> None:
+        for provider in (self.ocr, self.translator, self.tts):
+            if any(provider is kept for kept in keep):
+                continue
             cancel = getattr(provider, "cancel", None)
             if callable(cancel):
                 cancel()

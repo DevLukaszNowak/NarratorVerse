@@ -24,7 +24,8 @@
         <li><a href="./">Start</a></li>
         <li><a href="pobieranie.html" aria-current="page">Pobieranie</a></li>
         <li><a href="instrukcja.html">Instrukcja</a></li>
-        <li><a href="porownanie.html">Porównanie silników</a></li>
+        <li><a href="porownanie.html">Porównanie</a></li>
+        <li><a href="faq.html">Pytania</a></li>
         <li><a href="projekt.html">Projekt</a></li>
       </ul>
     </nav>
@@ -36,7 +37,7 @@
   <div class="page-intro">
     <div class="container">
       <h1>Pobieranie i instalacja</h1>
-      <p>Pobierz pełny pakiet Flatpak. Do instalacji nie potrzebujesz wcześniejszej wersji NarratorVerse.</p>
+      <p>NarratorVerse 1.0.0 to jedna paczka Flatpak z głosem VerseTTS w środku.</p>
     </div>
   </div>
   <div class="container page-layout">
@@ -45,43 +46,70 @@
       <ul>
         <li><a href="#wydanie">Pobierz paczkę</a></li>
         <li><a href="#instalacja">Instalacja</a></li>
+        <li><a href="#aktualizacja">Aktualizacja ze starszej wersji</a></li>
+        <li><a href="#dodatki">Dodatki</a></li>
         <li><a href="#wymagania">Wymagania</a></li>
       </ul>
     </nav>
     <article class="page-content">
-      <h2 id="wydanie">Pobierz NarratorVerse 0.3.0</h2>
-      <p>Na GitHubie znajdziesz pełny plik <code>NarratorVerse-0.3.0-beta-x86_64.flatpak</code> i jego sumę SHA-256.</p>
+      <h2 id="wydanie">Pobierz NarratorVerse</h2>
+      <p>Na GitHubie znajdziesz plik <code>.flatpak</code> i jego sumę SHA-256. Paczka 1.0.0 to około 220 MB pobierania i 510 MB po instalacji. Masz już wersję 0.4.0 lub starszą? Zacznij od <a href="#aktualizacja">aktualizacji</a>.</p>
       <div class="actions">
-        <a class="button button-primary" href="https://github.com/DevLukaszNowak/NarratorVerse/releases/tag/v0.3.0">Wydanie 0.3.0 na GitHubie</a>
+        <a class="button button-primary" href="https://github.com/DevLukaszNowak/NarratorVerse/releases/latest">Pobierz z GitHuba</a>
       </div>
 
       <h2 id="instalacja">Instalacja</h2>
       <ol>
         <li>Zainstaluj Flatpaka, jeśli twoja dystrybucja go nie ma. <a href="https://flatpak.org/setup/">Wybierz dystrybucję na stronie Flatpaka</a>.</li>
-        <li>Jeśli w instalacji użytkownika brakuje Flathuba, dodaj go poleceniem poniżej. Stamtąd Flatpak pobierze środowisko GNOME Platform 49.</li>
+        <li>Jeśli w instalacji użytkownika brakuje Flathuba, dodaj go poleceniem poniżej. Stamtąd Flatpak pobierze środowisko GNOME Platform 50.</li>
       </ol>
       <pre tabindex="0" aria-label="Polecenie dodania Flathuba"><code>flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo</code></pre>
       <ol start="3">
         <li>Umieść paczkę i plik z sumą SHA-256 w tym samym katalogu. Otwórz w nim terminal. Po sprawdzeniu sumy zainstaluj paczkę i uruchom program.</li>
       </ol>
-      <pre tabindex="0" aria-label="Polecenia sprawdzenia, instalacji i uruchomienia"><code>sha256sum -c NarratorVerse-0.3.0-beta-x86_64.flatpak.sha256 &amp;&amp;
-flatpak install --user --or-update --bundle ./NarratorVerse-0.3.0-beta-x86_64.flatpak &amp;&amp;
-flatpak run io.github.DevVoidPL.NarratorVerse//beta</code></pre>
-      <p>Do pierwszego odczytu napisów wystarczą pliki z paczki. Składniki rozpoznawania mowy i Supertonic 3 pobierzesz w aplikacji, w zakładce <strong>Komponenty</strong>. Gałąź Flatpaka nosi nazwę <code>beta</code>, więc aktualizacja trafia do tej samej instalacji użytkownika. Odczyt i tłumaczenie działają lokalnie.</p>
-      <p><a href="instrukcja.html#ocr">Zobacz instrukcję odczytu napisów dla 0.4.0</a></p>
+      <pre tabindex="0" aria-label="Polecenia sprawdzenia, instalacji i uruchomienia"><code>sha256sum -c NarratorVerse-1.0.0-x86_64.flatpak.sha256 &amp;&amp;
+flatpak install --user --or-update --bundle ./NarratorVerse-1.0.0-x86_64.flatpak &amp;&amp;
+flatpak run io.github.DevVoidPL.NarratorVerse</code></pre>
+      <p>Zaraz po instalacji działają bez internetu głos VerseTTS, odczyt polskich i angielskich napisów oraz tłumaczenie z angielskiego.</p>
+      <p><a href="instrukcja.html#ocr">Zobacz instrukcję odczytu napisów</a></p>
 
-      <h2 id="wymagania">Wymagania sprzętowe i systemowe</h2>
+      <h2 id="aktualizacja">Aktualizacja ze starszej wersji</h2>
+      <p>Starsze wydania instalowały się w gałęzi Flatpaka <code>beta</code>, a 1.0.0 jest w gałęzi <code>stable</code>. Zamknij program, usuń starą wersję i zainstaluj nową. Profile, głosy i pobrane modele zostają na dysku.</p>
+      <pre tabindex="0" aria-label="Polecenia aktualizacji"><code>flatpak uninstall --user io.github.DevVoidPL.NarratorVerse//beta
+flatpak install --user --bundle ./NarratorVerse-1.0.0-x86_64.flatpak</code></pre>
+      <p>Nie dodawaj opcji <code>--delete-data</code>. Przy pierwszym uruchomieniu program zrobi kopię ustawień i przeniesie profile na VerseTTS. Jeśli twoje profile korzystały z Pipera albo Chatterboxa, pobierz go w <strong>Modelach</strong>, a wrócą do dawnych głosów. Własne głosy ONNX i Chatterbox zostają.</p>
+
+      <h2 id="dodatki">Dodatki</h2>
+      <p>Pobierasz je w programie, w zakładce <strong>Modele</strong>. Każdy plik jest sprawdzany sumą SHA-256.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Dodatki do pobrania">
+        <table>
+          <thead><tr><th scope="col">Dodatek</th><th scope="col">Pobieranie</th><th scope="col">Do czego</th></tr></thead>
+          <tbody>
+            <tr><td>Tworzenie głosów VerseTTS</td><td>1,4 GB</td><td>głos z nagrania, wymaga też środowiska ASR i Whispera</td></tr>
+            <tr><td>Wspólne środowisko ASR</td><td>130 MB</td><td>rozpoznawanie mowy</td></tr>
+            <tr><td>Whisper Small</td><td>490 MB</td><td>rozpoznawanie mowy</td></tr>
+            <tr><td>Parakeet v3</td><td>670 MB</td><td>rozpoznawanie mowy, szybszy</td></tr>
+            <tr><td>Dobór głosu w ASR</td><td>2 MB</td><td>lektor dwugłosowy</td></tr>
+            <tr><td>Hiszpański: napisy i tłumaczenie</td><td>2 MB i 290 MB</td><td>napisy i mowa po hiszpańsku</td></tr>
+            <tr><td>RapidOCR</td><td>27 MB</td><td>drugi silnik odczytu napisów</td></tr>
+            <tr><td>Piper i głos Voidek</td><td>34 MB i 64 MB</td><td>głosy ONNX</td></tr>
+            <tr><td>Chatterbox</td><td>1,45 GB</td><td>głosy na karcie graficznej</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="wymagania">Wymagania</h2>
       <dl>
-        <dt>System i miejsce na dysku</dt>
-        <dd>Linux x86_64, Flatpak i GNOME Platform 49. Zostaw miejsce na pobrany plik, zainstalowaną aplikację, środowisko i dodatkowe modele. Rozmiar tych ostatnich sprawdzisz przed instalacją w programie.</dd>
-        <dt>Przechwytywanie obrazu</dt>
-        <dd>PipeWire i działający portal udostępniania ekranu (<code>xdg-desktop-portal</code> z zapleczem dla twojego środowiska graficznego). Do odczytu napisów wskażesz okno lub ekran w systemowym oknie udostępniania.</dd>
-        <dt>Dźwięk gry</dt>
-        <dd>ASR i przyciszanie wymagają dostępu do strumienia gry przez PipeWire z interfejsem PulseAudio.</dd>
-        <dt>Procesor i karta graficzna</dt>
-        <dd>Piper, Supertonic 3 i modele ASR pracują na procesorze. Chatterbox wymaga karty i sterownika obsługujących sprzętowy Vulkan.</dd>
+        <dt>System</dt>
+        <dd>Linux x86_64, Flatpak i GNOME Platform 50, które Flatpak pobierze sam.</dd>
+        <dt>Obraz i dźwięk</dt>
+        <dd>PipeWire i portal udostępniania ekranu (<code>xdg-desktop-portal</code> z zapleczem dla twojego środowiska graficznego). Rozpoznawanie mowy i przyciszanie gry korzystają też z interfejsu PulseAudio.</dd>
+        <dt>Procesor i pamięć</dt>
+        <dd>VerseTTS zajmuje jeden wątek i około 200 MB. Tworzenie głosu wymaga procesora z AVX2 (ma go większość procesorów z ostatnich dziesięciu lat) i 2–3 GB wolnej pamięci. Rozpoznawanie mowy obciąża procesor najmocniej.</dd>
+        <dt>Karta graficzna</dt>
+        <dd>Potrzebna tylko do Chatterboxa: Vulkan i około 2 GB wolnej pamięci VRAM.</dd>
       </dl>
-      <p>Projekt nie podaje zweryfikowanego progu RAM, VRAM ani wydajności dla każdej gry. Na początek wybierz Pipera i zaznacz sam obszar napisów. Jeśli porównujesz silniki, sprawdź je w tej samej scenie i na tych samych ustawieniach gry.</p>
+      <p>Pomiary robiliśmy na Ryzenie 5 3600 i Radeonie RX 6600 XT. Na słabszym sprzęcie czasy będą dłuższe.</p>
       <p><a href="instrukcja.html#problemy">Rozwiązywanie problemów po instalacji</a></p>
     </article>
   </div>
@@ -89,7 +117,7 @@ flatpak run io.github.DevVoidPL.NarratorVerse//beta</code></pre>
 
 <footer class="site-footer">
   <div class="container site-footer-inner">
-    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Modele, głosy i zależności mają własne licencje.</p>
+    <p>Kod NarratorVerse udostępnia DevVoidPL na licencji MIT. Silnik VerseTTS, modele, głosy i zależności mają własne licencje.</p>
     <ul>
       <li><a href="projekt.html">Projekt i licencje</a></li>
       <li><a href="https://github.com/DevLukaszNowak/NarratorVerse">Kod źródłowy</a></li>

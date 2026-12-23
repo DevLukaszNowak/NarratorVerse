@@ -1,5 +1,6 @@
 """Direct text-to-speech adapter. No capture, OCR, translation or profile writes."""
 import json
+import logging
 import math
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -8,16 +9,18 @@ from threading import Event
 
 from PySide6.QtCore import QObject, Signal, Qt
 from game_optimization_linux.config import CONFIG_DIR
-from game_optimization_linux.models.narrator import POCKET_VOICE_ID
+from game_optimization_linux.models.narrator import VERSE_VOICE_ID, PcmAudio
+from game_optimization_linux.services.narrator_pcm_stream import PcmStream
 from game_optimization_linux.services.narrator_persistence import _atomic_json_write
 from game_optimization_linux.services.narrator_tts import PIPER_DEFAULT_VOICE_ID, PIPER_PROVIDER_ID
+from .addons import CHATTERBOX_COMPONENT, PIPER_ID
 from .chatterbox_tts import CHATTERBOX_ID, CUSTOM_ID as CHATTERBOX_CUSTOM_ID
-from .supertonic_tts import COMPONENT_ID as SUPERTONIC_COMPONENT, SUPERTONIC_ID, VOICE_ID, CUSTOM_ID as SUPERTONIC_CUSTOM_ID
+from .migration import set_aside
+from .verse_tts import VERSE_ID
 from .tts_router import OcrTtsProvider, provider_epoch, resolve_speech, synthesis_options
 
-EXAMPLE = 'Cześć! Jestem Voidek. Wklej tekst, a przeczytam go na głos.'
-DEFAULTS = {'tts_provider_id': PIPER_PROVIDER_ID, 'voice_id': PIPER_DEFAULT_VOICE_ID,
-            'chatterbox_voice_id': 'builtin', 'supertonic_voice_id': VOICE_ID, 'pocket_voice_id': '',
+DEFAULTS = {'tts_provider_id': VERSE_ID, 'voice_id': PIPER_DEFAULT_VOICE_ID,
+            'chatterbox_voice_id': 'builtin', 'verse_voice_id': '',
             'speech_rate': 1.0, 'volume': .85, 'noise_scale': None, 'noise_w_scale': None}
 MAX_TEXT = 10000
 
@@ -37,18 +40,16 @@ def validate_options(values):
             if type(value) not in (int, float) or not 0 <= value <= 2:
                 raise ValueError('Zmienność głosu musi mieścić się między 0 a 2.')
             result[key] = float(value)
-    for key in ('voice_id', 'chatterbox_voice_id', 'supertonic_voice_id', 'pocket_voice_id'):
+    for key in ('voice_id', 'chatterbox_voice_id', 'verse_voice_id'):
         value = result[key]
         if not isinstance(value, str) or len(value) > 128 or any(c in value for c in '\r\n\0'):
             raise ValueError('Wybierz głos')
         result[key] = value or DEFAULTS[key]
-    if result['chatterbox_voice_id'] not in ('02', 'builtin') and not CHATTERBOX_CUSTOM_ID.fullmatch(result['chatterbox_voice_id']):
+    if result['chatterbox_voice_id'] != 'builtin' and not CHATTERBOX_CUSTOM_ID.fullmatch(result['chatterbox_voice_id']):
         raise ValueError('Wybierz głos Chatterbox')
-    if result['supertonic_voice_id'] != VOICE_ID and not SUPERTONIC_CUSTOM_ID.fullmatch(result['supertonic_voice_id']):
-        raise ValueError('Wybierz głos Supertonic 3')
-    if result['pocket_voice_id'] and not POCKET_VOICE_ID.fullmatch(result['pocket_voice_id']):
-        raise ValueError('Wybierz głos Pocket TTS')
-    if result['tts_provider_id'] not in ('', PIPER_PROVIDER_ID, CHATTERBOX_ID, SUPERTONIC_ID, 'pocket'):
+    if result['verse_voice_id'] and not VERSE_VOICE_ID.fullmatch(result['verse_voice_id']):
+        raise ValueError('Wybierz głos VerseTTS')
+    if result['tts_provider_id'] not in ('', PIPER_PROVIDER_ID, CHATTERBOX_ID, VERSE_ID):
         raise ValueError('Wybierz silnik mowy')
     result['tts_provider_id'] = result['tts_provider_id'] or PIPER_PROVIDER_ID
     return {key: result[key] for key in DEFAULTS}
@@ -77,7 +78,12 @@ class QuickRead(QObject):
         super().__init__()
         self.tts, self.audio, self.emit, self.path = tts, audio, emit, Path(path)
         self.options = dict(DEFAULTS)
-        if self.path.exists(): self.options = validate_options(json.loads(self.path.read_text()))
+        if self.path.exists():
+            try:
+                self.options = validate_options({**DEFAULTS, **json.loads(self.path.read_text())})
+            except (OSError, ValueError, TypeError):
+                logging.exception('Quick reading settings are unreadable, using defaults')
+                set_aside(self.path)
         self.state, self.error, self.required = 'idle', '', ''
         self.generation, self.index, self.parts = 0, 0, []
         self.provider, self.voice_id = None, ''
@@ -115,8 +121,7 @@ class QuickRead(QObject):
             OcrTtsProvider.require_voice(provider, voice)
         except RuntimeError as error:
             self.state = 'error'
-            self.required = {'pocket': 'tts.pocket', SUPERTONIC_ID: SUPERTONIC_COMPONENT, CHATTERBOX_ID: 'tts.chatterbox'}.get(
-                selected['tts_provider_id'], 'tts.voidek' if voice == DEFAULTS['voice_id'] else 'custom-voice')
+            self.required = {CHATTERBOX_ID: CHATTERBOX_COMPONENT, PIPER_PROVIDER_ID: PIPER_ID}.get(selected['tts_provider_id'], '')
             self.error = str(error)
             self.notify()
             raise
@@ -137,9 +142,23 @@ class QuickRead(QObject):
         text = self.parts[self.index]
         provider, voice_id = self.provider, self.voice_id
         arguments = synthesis_options(provider, options, voice_id, provider_epoch(provider))
+        streaming = provider.provider_id == VERSE_ID and getattr(self.audio, 'supports_pcm_stream', False) is True
         def work():
             if cancelled.is_set(): return None
-            return provider.synthesize(text, **arguments)
+            if not streaming: return provider.synthesize(text, **arguments)
+            stream = PcmStream()
+            def receive(chunk, rate):
+                first = stream.total_bytes == 0
+                stream.append(chunk)
+                if first:
+                    self.completed.emit({'generation': generation, 'volume': options['volume'], 'stream': stream,
+                                         'pcm': PcmAudio(chunk, rate, 1, provider_id=provider.provider_id)})
+            try:
+                provider.synthesize_stream(text, chunk_callback=receive, cancelled=cancelled.is_set, **arguments)
+            except BaseException:
+                stream.finish(aborted=True)
+                raise
+            stream.finish()
         future = self.pool.submit(work)
         def done(f):
             try: payload = {'generation': generation, 'pcm': f.result(), 'volume': options['volume']}
@@ -157,7 +176,8 @@ class QuickRead(QObject):
         pcm = result.get('pcm')
         if pcm is None: return
         generation = self.generation
-        self.audio.play(pcm, volume=result['volume'], request_id=generation,
+        extras = {'stream': result['stream']} if 'stream' in result else {}
+        self.audio.play(pcm, volume=result['volume'], request_id=generation, **extras,
                         started_callback=lambda *_: self._playing(generation),
                         completed_callback=lambda: self._next(generation),
                         error_callback=lambda message: self._audio_error(generation, message))

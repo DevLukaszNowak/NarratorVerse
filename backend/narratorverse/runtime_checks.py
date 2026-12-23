@@ -5,8 +5,7 @@ import sys
 
 SCRIPT = '''
 import importlib, json
-groups = {'piper': ('piper.voice', 'onnxruntime'),
-          'rapidocr': ('rapidocr', 'onnxruntime'),
+groups = {'rapidocr': ('rapidocr', 'onnxruntime'),
           'translation': ('ctranslate2', 'sacremoses', 'subword_nmt')}
 results = {}
 for name, modules in groups.items():
@@ -24,7 +23,7 @@ def native_runtimes():
         result = subprocess.run([sys.executable, '-c', SCRIPT], capture_output=True, text=True, timeout=25, check=True)
         return json.loads(result.stdout.strip().splitlines()[-1])
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-        return {'piper': False, 'rapidocr': False, 'translation': False}
+        return {'rapidocr': False, 'translation': False}
 
 
 def tesseract_runtime(executable):
