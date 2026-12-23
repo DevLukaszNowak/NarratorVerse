@@ -1,52 +1,68 @@
-# Szybki start z NarratorVerse 0.4.0
+# Szybki start
 
-Instrukcja dotyczy przygotowywanej wersji 0.4.0. [Aktualnie dostępne wydanie 0.3.0](https://github.com/DevLukaszNowak/NarratorVerse/releases/tag/v0.3.0)
-
-Potrzebujesz Linuksa x86_64 i Flatpaka. Do odczytu napisów potrzebny jest działający portal udostępniania ekranu. Rozpoznawanie mowy z gry korzysta z jej strumienia audio przez PipeWire z interfejsem PulseAudio.
+Potrzebujesz Linuksa x86_64, Flatpaka i działającego portalu udostępniania ekranu. Portal jest w standardowej instalacji GNOME i KDE.
 
 ## Instalacja
 
-1. Pobierz `NarratorVerse-0.4.0-x86_64.flatpak` i pasujący plik `.sha256` do jednego katalogu. [Wydania na GitHubie](https://github.com/DevLukaszNowak/NarratorVerse/releases)
-2. Jeśli używasz Flatpaka po raz pierwszy, dodaj Flathuba. Flatpak pobierze stamtąd środowisko GNOME Platform 49.
+Masz już wersję 0.4.0 lub starszą? Przejdź do [aktualizacji](#aktualizacja-ze-starszej-wersji).
+
+1. Pobierz `NarratorVerse-1.0.0-x86_64.flatpak` i `NarratorVerse-1.0.0-x86_64.flatpak.sha256` do jednego katalogu. [Najnowsze wydanie](https://github.com/DevLukaszNowak/NarratorVerse/releases/latest)
+2. Otwórz terminal w tym katalogu.
 
    ```sh
    flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+   sha256sum -c NarratorVerse-1.0.0-x86_64.flatpak.sha256 &&
+   flatpak install --user --or-update --bundle ./NarratorVerse-1.0.0-x86_64.flatpak &&
+   flatpak run io.github.DevVoidPL.NarratorVerse
    ```
 
-3. Otwórz terminal w katalogu z pobranymi plikami. Zainstaluj paczkę po sprawdzeniu sumy.
-
-   ```sh
-   sha256sum -c NarratorVerse-0.4.0-x86_64.flatpak.sha256 &&
-   flatpak install --user --or-update --bundle ./NarratorVerse-0.4.0-x86_64.flatpak &&
-   flatpak run io.github.DevVoidPL.NarratorVerse//beta
-   ```
-
-   Paczka jest pełna. Gałąź Flatpaka nadal nazywa się `beta`, dzięki czemu aktualizacja trafia do tej samej instalacji użytkownika.
+   Flatpak dociągnie środowisko GNOME Platform 50, jeśli go nie masz.
 
 ## Sprawdź głos
 
-Otwórz **Szybki odczyt**, wybierz Piper i głos Voidek. Wpisz po polsku „To jest próba lektora” i kliknij **Czytaj**. Pliki potrzebne do tej próby są w paczce.
+Otwórz **Szybki odczyt**, wpisz zdanie po polsku i kliknij **Czytaj**. Działa to od razu po instalacji, bez internetu.
 
 ## Czytaj napisy z gry
 
-1. W **Modelach** pobierz wybrany model OCR. Do polskich napisów wybierz polski Tesseract lub RapidOCR. Potem włącz napisy w grze i otwórz zakładkę **OCR**. Na początek zostaw Pipera. Wybierz **Polski (bez tłumaczenia)** lub **Angielski → polski**.
-2. Ustaw rodzaj źródła na **Okno** lub **Ekran**. Zapisz profil, kliknij **Wybierz źródło** i zatwierdź udostępnianie w oknie systemowym.
-3. Kliknij **Wybierz obszar napisów**. Zaznacz tyle miejsca, żeby zmieściły się wszystkie wiersze dialogu. Zatwierdź obszar i kliknij **Rozpocznij czytanie**.
+1. Włącz napisy w grze i otwórz zakładkę **OCR**. Wybierz język napisów. **Rozpoznaj automatycznie** ustala go po pierwszych kwestiach.
+2. Kliknij **Wybierz źródło** i zatwierdź okno gry lub ekran w oknie systemowym.
+3. Kliknij **Wybierz obszar napisów**. Zostaw miejsce na najdłuższy dialog, zwykle dwa lub trzy wiersze na całą szerokość napisów. Jeśli obszar okaże się za mały, program o tym powie.
+4. Kliknij **Rozpocznij czytanie**.
 
-Dla gry z hiszpańskimi napisami wybierz **Hiszpański → polski**. W **Modelach** doinstaluj Argos ES→EN. Do rozpoznawania tekstu użyj RapidOCR albo doinstaluj hiszpańskie dane dla Tesseracta.
+Hiszpańskie napisy wymagają dwóch pobrań w **Modelach**: danych OCR i tłumaczenia Argos ES→EN.
 
 ## Tłumacz dialogi z dźwięku
 
-W **Modelach** zainstaluj **Wspólne środowisko ASR (CPU)** i jeden model, **Whisper Small** lub **Parakeet v3**. Uruchom grę i poczekaj na dźwięk. W **ASR** odśwież listę gier, wybierz aplikację, strumień audio, model i język gry, a potem kliknij **Rozpocznij**. Włącz **Czytaj tłumaczenie**, żeby usłyszeć lektora. Dla hiszpańskiego doinstaluj Argos ES→EN.
+W **Modelach** zainstaluj **Wspólne środowisko ASR (CPU)** i jeden model, **Whisper Small** lub **Parakeet v3**. Uruchom grę, w **ASR** wybierz jej strumień audio i kliknij **Rozpocznij**. Ten tryb jest w wersji alfa. Muzyka i efekty utrudniają rozpoznawanie, więc przy grach z napisami lepiej sprawdzi się OCR.
 
-ASR jest w wersji alfa. Muzyka i efekty mogą utrudnić rozpoznawanie. Jeśli gra ma napisy i zależy Ci na krótszym opóźnieniu, zacznij od OCR.
+## Dwóch lektorów
 
-Eksperymentalny lektor dwugłosowy w ASR dobiera głos do fragmentu mowy. Wybierz dwa głosy tego samego silnika i zainstaluj komponent doboru głosu w Modelach. Przy niepewnym dopasowaniu ASR używa wybranego głosu domyślnego.
+W ASR program może dobierać głos lektora do głosu postaci. Pobierz w **Modelach** składnik doboru głosu, włącz lektora dwugłosowego i wskaż głos żeński oraz męski tego samego silnika. Możesz użyć dwóch głosów VerseTTS utworzonych z nagrań. Gdy program nie ma pewności, czyta głosem domyślnym.
 
-## Wypróbuj Pocket TTS
+## Własny głos
 
-W zakładce **Modele** włącz eksperymentalny **Pocket TTS (CPU)**. W **Głosach** wybierz **Głos domyślny** i kliknij **Posłuchaj**. Do czytania wybierz Pocket osobno w OCR, ASR albo Szybkim odczycie.
+[Jak przygotować próbkę i utworzyć głos](WLASNY_GLOS.md)
 
-Własny głos dodasz w **Głosy / Pocket TTS** przez **Importuj głos z WAV**. Podaj nazwę, potwierdź zgodę na użycie nagrania i wybierz WAV PCM od 3 do 30 sekund. Pocket wykorzysta do 10 sekund od początku nagrania. Po przygotowaniu w bibliotece pojawi się stan głosu. Całe przetwarzanie odbywa się na komputerze.
+## Aktualizacja ze starszej wersji
 
-Pocket potrafi nagle zmienić barwę, intonację i głośność. Zdarzają się przekręcone słowa i urwane fragmenty zdań. Gotowy głos brzmi nierówno. [Podaj przykład problemu](https://github.com/DevLukaszNowak/NarratorVerse/issues/5). [Pochodzenie głosu domyślnego](../licenses/Pocket-Polish-6L-NOTICE.md)
+Starsze wydania instalowały się w gałęzi Flatpaka `beta`, a 1.0.0 jest w gałęzi `stable`. Usuń więc najpierw starą wersję. Profile, głosy i pobrane modele zostają na dysku.
+
+1. Zamknij NarratorVerse i pobierz pliki wydania 1.0.0.
+2. Usuń starą wersję, a potem zainstaluj nową:
+
+   ```sh
+   flatpak uninstall --user io.github.DevVoidPL.NarratorVerse//beta
+   flatpak install --user --bundle ./NarratorVerse-1.0.0-x86_64.flatpak
+   ```
+
+   Nie dodawaj opcji `--delete-data`. Jeśli odinstalowujesz program w sklepie GNOME lub KDE, zostaw dane aplikacji.
+
+3. Uruchom program. Przy pierwszym starcie przeniesie ustawienia.
+
+Co się zmienia:
+
+- Profile z wycofanych silników czytają głosem VerseTTS.
+- Piper i Chatterbox są teraz dodatkami. Po pobraniu któregoś z nich w **Modelach** profile, które go używały, wracają do dawnych głosów. Własne głosy ONNX i Chatterbox zostają.
+- Głosu Chatterbox „02” nie ma już w programie. Zastępuje go głos wbudowany Chatterboxa.
+- Kopia dawnych ustawień leży w `~/.var/app/io.github.DevVoidPL.NarratorVerse/config/narratorverse/`, w plikach z dopiskiem `przed-1.0`.
+- Pliki po wycofanych silnikach nie znikają same. Możesz je usunąć w **Modelach**. Własne głosy utworzone w tych silnikach zostają na dysku.

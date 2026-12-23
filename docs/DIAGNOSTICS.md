@@ -11,7 +11,7 @@
 W Flatpaku plik musi leżeć w katalogu dostępnym dla aplikacji:
 
 ```sh
-flatpak run --env=NARRATORVERSE_EXPERIMENT_TRACE="$HOME/.var/app/io.github.DevVoidPL.NarratorVerse/data/trace.jsonl" io.github.DevVoidPL.NarratorVerse//beta
+flatpak run --env=NARRATORVERSE_EXPERIMENT_TRACE="$HOME/.var/app/io.github.DevVoidPL.NarratorVerse/data/trace.jsonl" io.github.DevVoidPL.NarratorVerse
 ```
 
 Ślad obejmuje akceptację napisów, kolejki, tłumaczenie, syntezę i odtwarzanie. Zapis odbywa się w osobnym wątku i nie spowalnia lektora. Gdy kolejka zapisu się zapełni, nadmiarowe zdarzenia są pomijane, a ich liczbę podaje ostatni wpis `trace_closed`.

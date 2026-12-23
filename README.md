@@ -2,50 +2,47 @@
 
 # NarratorVerse
 
-Polski lektor do gier na Linuksie. Zaznaczasz miejsce, w którym pojawiają się napisy, a program czyta je po polsku. Może też tłumaczyć angielskie napisy na bieżąco. W grach bez napisów możesz spróbować lektora z dźwięku gry.
+Polski lektor do gier i filmów na Linuksie. Zaznaczasz miejsce, w którym pojawiają się napisy, a program czyta je po polsku. Angielskie i hiszpańskie napisy tłumaczy na bieżąco. W grach bez napisów może rozpoznać mowę z dźwięku gry.
 
-[Pobierz Flatpak 0.3.0](https://github.com/DevLukaszNowak/NarratorVerse/releases/tag/v0.3.0) · [Instrukcja instalacji](https://devlukasznowak.github.io/NarratorVerse/pobieranie.html) · [Strona projektu](https://devlukasznowak.github.io/NarratorVerse/)
+[Pobierz](https://github.com/DevLukaszNowak/NarratorVerse/releases/latest) · [Szybki start](docs/SZYBKI_START.md) · [Pytania i odpowiedzi](docs/FAQ.md) · [Strona projektu](https://devlukasznowak.github.io/NarratorVerse/)
 
-![Ekran startowy NarratorVerse 0.4.0](site/assets/interfejs-start.webp)
+![Ekran startowy NarratorVerse](site/assets/interfejs-start.webp)
 
-*Podgląd interfejsu 0.4.0. Poniższe kroki dotyczą dostępnej paczki 0.3.0.*
+## VerseTTS
 
-## Instalacja na Linuksie
+Od wersji 1.0 czyta VerseTTS, silnik mowy zrobiony na potrzeby tego programu. Na Ryzenie 5 3600 zaczyna mówić po około 0,1 sekundy od otrzymania tekstu. Zajmuje jeden wątek procesora i około 200 MB pamięci. Nie potrzebuje karty graficznej ani internetu.
 
-Potrzebujesz Linuksa x86_64 i Flatpaka. Aplikacja korzysta z GNOME Platform 49. Jeśli brakuje Ci Flathuba, dodaj go przed instalacją.
+Możesz też nauczyć go głosu z nagrania. Program oczyści próbkę, wybierze z niej najlepsze fragmenty i przejmie z niej tempo, pauzy i intonację. Nagranie nie opuszcza komputera. Zacznij od [poradnika o próbce głosu](docs/WLASNY_GLOS.md).
+
+[Porównanie VerseTTS, Pipera i Chatterboxa](https://devlukasznowak.github.io/NarratorVerse/porownanie.html)
+
+## Instalacja
+
+Potrzebujesz Linuksa x86_64 i Flatpaka. Pobierz plik `.flatpak` z wydania i zainstaluj go w terminalu:
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install --user --bundle ./NarratorVerse-1.0.0-x86_64.flatpak
+flatpak run io.github.DevVoidPL.NarratorVerse
 ```
 
-Z wydania 0.3.0 pobierz plik `NarratorVerse-0.3.0-beta-x86_64.flatpak` i plik z sumą SHA-256. Otwórz terminal w katalogu pobierania.
+Masz wersję 0.4.0 lub starszą? Najpierw zajrzyj do [instrukcji aktualizacji](docs/SZYBKI_START.md#aktualizacja-ze-starszej-wersji).
 
-```sh
-sha256sum -c NarratorVerse-0.3.0-beta-x86_64.flatpak.sha256
-flatpak install --user ./NarratorVerse-0.3.0-beta-x86_64.flatpak
-flatpak run io.github.DevVoidPL.NarratorVerse//beta
-```
+## Co potrafi
 
-## Pierwsza gra z lektorem
+- Czyta napisy z okna lub ekranu (OCR). Język rozpoznaje sam: polski, angielski albo, po doinstalowaniu danych, hiszpański.
+- Tłumaczy na polski na Twoim komputerze. Hiszpański przechodzi przez angielski.
+- Rozpoznaje mowę z dźwięku gry (ASR), po angielsku i hiszpańsku. Ten tryb jest w wersji alfa.
+- W trybie ASR może czytać dwoma głosami i dobierać je do głosu postaci.
+- Przycisza grę na czas czytania i przyspiesza, gdy dialogi się nawarstwiają.
+- Czyta wklejony tekst.
 
-1. Włącz napisy w grze. W NarratorVerse otwórz **Lektor** i ustaw język napisów.
-2. Kliknij **Wybierz źródło**. W oknie systemowym wskaż okno gry lub ekran.
-3. W podglądzie zaznacz obszar z napisami. Wystarczy fragment pod dialogami. Uruchom odczyt.
+Po instalacji bez internetu działają głos VerseTTS, odczyt polskich i angielskich napisów oraz tłumaczenie z angielskiego. Resztę pobierasz w zakładce **Modele** wtedy, gdy jej potrzebujesz. Są tam też Piper dla osób z własnymi głosami ONNX i Chatterbox dla kart graficznych z Vulkanem.
 
-Na początek wystarczy Piper z głosem Voidek. Sam głos możesz sprawdzić w **Szybkim odczycie**. Wklej zdanie i odtwórz je bez uruchamiania gry.
+## Licencja
 
-## Lektor z dźwięku gry
+Kod aplikacji jest na licencji MIT. Silnik VerseTTS ma osobną licencję, [PolyForm Strict 1.0.0](verse/README.md#licencja). Prywatnie używasz go za darmo.
 
-W zakładce **Komponenty** pobierz Faster Whisper i model Whisper Small. Włącz dźwięk gry, otwórz **Lektor z dźwięku gry** i wybierz jej strumień. W 0.3.0 ten tryb rozpoznaje angielską mowę i tłumaczy ją na polski. Jest w wersji alfa. Muzyka i efekty potrafią zagłuszyć dialog, a tekst pojawia się z opóźnieniem.
+**Nagrywasz filmy albo streamujesz?** Możesz zarabiać na materiałach, w których słychać wbudowany głos VerseTTS. Nie musisz pytać ani płacić. Zgoda nie obejmuje głosów utworzonych z nagrania, bo dodatek, który je tworzy, zawiera model na licencji niekomercyjnej. Dokładna treść zgody i licencje pozostałych składników są w pliku [NOTICE](licenses/NOTICE.md).
 
-## Głos i głośność
-
-W profilu ustawisz głos, tempo i głośność lektora. Możesz też wskazać strumień gry do przyciszenia na czas czytania. Wybór okna do rozpoznawania napisów i wybór strumienia audio to dwa osobne ustawienia.
-
-Supertonic 3 doinstalujesz w **Komponentach**. Chatterbox jest eksperymentalny i wymaga sprzętowego Vulkanu. Po pobraniu potrzebnych składników rozpoznawanie, tłumaczenie i synteza działają na komputerze.
-
-## Problemy i licencja
-
-Jeśli zgłaszasz błąd, podaj wersję aplikacji, dystrybucję, nazwę gry i kroki potrzebne do powtórzenia problemu. Kod NarratorVerse jest na licencji MIT. Głosy, modele i zależności mają osobne warunki.
-
-[Zgłoś problem](https://github.com/DevLukaszNowak/NarratorVerse/issues) · [Historia wydań](CHANGELOG.md) · [Licencje](licenses/)
+[Zgłoś problem](https://github.com/DevLukaszNowak/NarratorVerse/issues) · [Historia wydań](CHANGELOG.md)
