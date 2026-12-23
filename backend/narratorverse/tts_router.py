@@ -3,16 +3,15 @@ from collections.abc import Mapping
 
 from game_optimization_linux.services.narrator_tts import PIPER_DEFAULT_VOICE_ID
 from .chatterbox_tts import CHATTERBOX_ID
-from .supertonic_tts import SUPERTONIC_ID
 
 
-VOICE_KEYS = {CHATTERBOX_ID: 'chatterbox_voice_id', SUPERTONIC_ID: 'supertonic_voice_id', 'pocket': 'pocket_voice_id'}
+VOICE_KEYS = {'verse': 'verse_voice_id', CHATTERBOX_ID: 'chatterbox_voice_id'}
 
 
 class OcrTtsProvider:
-    def __init__(self, piper, chatterbox, supertonic, pocket=None):
+    def __init__(self, piper, chatterbox, verse):
         self.piper = piper
-        self.providers = {p.provider_id: p for p in (piper, chatterbox, supertonic, pocket) if p is not None}
+        self.providers = {p.provider_id: p for p in (piper, chatterbox, verse)}
         self.active = piper
 
     def provider_for(self, provider_id):
@@ -38,7 +37,7 @@ class OcrTtsProvider:
         if provider.provider_id in VOICE_KEYS:
             provider.require_component(voice_id)
         elif voice_id not in provider.available_voice_ids:
-            raise RuntimeError('Brak wybranego głosu lub środowiska Piper. Sprawdź Komponenty albo wybierz dostępny głos.')
+            raise RuntimeError('Brak silnika Piper albo wybranego głosu. Pobierz go w zakładce Modele lub wybierz głos VerseTTS.')
 
     def require_component(self, voice_id):
         if self.active is not self.piper:

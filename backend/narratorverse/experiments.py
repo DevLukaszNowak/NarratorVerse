@@ -15,7 +15,7 @@ from uuid import uuid4
 
 @dataclass(frozen=True)
 class ExperimentOptions:
-    beta2_cooldown: bool = False
+    exact_cooldown: bool = False
     translation: str = 'argos'
     quickmt_dir: Path | None = None
     trace_path: Path | None = None
@@ -34,7 +34,7 @@ class ExperimentOptions:
             if value not in choices:
                 raise ValueError(f'Invalid experimental {key}: {value!r}')
             return value
-        dedup = choice('DEDUP', 'current', ('current', 'beta2-cooldown'))
+        dedup = choice('DEDUP', 'current', ('current', 'exact-cooldown'))
         translation = choice('TRANSLATION', 'argos', ('argos', 'quickmt'))
         cache = choice('CACHE', 'normal', ('normal', 'bypass'))
         def absolute(key):
@@ -45,7 +45,7 @@ class ExperimentOptions:
             if not path.is_absolute():
                 raise ValueError(f'Experimental {key} must be an absolute path')
             return path
-        return cls(dedup == 'beta2-cooldown', translation, absolute('QUICKMT_DIR'),
+        return cls(dedup == 'exact-cooldown', translation, absolute('QUICKMT_DIR'),
                    absolute('TRACE'), cache == 'bypass',
                    env.get('NARRATORVERSE_EXPERIMENT_RUN', '') or uuid4().hex)
 

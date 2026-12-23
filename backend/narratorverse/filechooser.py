@@ -94,20 +94,6 @@ def import_from_chooser(tts, cancelled=None):
         return tts.import_custom_voice(destination).voice_id
 
 
-def import_pocket_from_chooser(tts, cancelled=None, *, name):
-    uris = asyncio.run(choose_files(cancelled, title='Importuj próbkę głosu Pocket TTS',
-                                    filters=[['Plik WAV', [[0, '*.wav'], [0, '*.WAV']]]], multiple=False))
-    if uris and (cancelled is None or not cancelled.is_set()):
-        return tts.import_reference(local_file_path(uris[0]), cancelled, name=name)
-
-
-def import_supertonic_from_chooser(tts, cancelled=None):
-    uris = asyncio.run(choose_files(cancelled, title='Importuj styl głosu Supertonic 3',
-                                   filters=[['Styl głosu', [[0, '*.json']]]], multiple=False))
-    if uris and (cancelled is None or not cancelled.is_set()):
-        return tts.import_style(local_file_path(uris[0]), cancelled)
-
-
 def import_chatterbox_from_chooser(tts, cancelled=None, *, name):
     uris = asyncio.run(choose_files(cancelled, title='Importuj próbkę głosu Chatterbox',
                                    filters=[['Plik WAV', [[0, '*.wav'], [0, '*.WAV']]]], multiple=False))
@@ -115,20 +101,9 @@ def import_chatterbox_from_chooser(tts, cancelled=None, *, name):
         return tts.import_reference(local_file_path(uris[0]), cancelled, name=name)
 
 
-def choose_reference_wav(cancelled):
-    uris = asyncio.run(choose_files(cancelled, title='Wybierz próbkę głosu dla Supertonic 3',
-                                   filters=[['Plik WAV', [[0, '*.wav'], [0, '*.WAV']]]], multiple=False))
+def choose_recording(cancelled):
+    patterns = [[0, f'*.{suffix}'] for kind in ('wav', 'mp3', 'flac', 'ogg', 'opus', 'm4a', 'mp4') for suffix in (kind, kind.upper())]
+    uris = asyncio.run(choose_files(cancelled, title='Wybierz nagranie głosu dla VerseTTS',
+                                   filters=[['Nagranie', patterns]], multiple=False))
     if uris and not cancelled.is_set():
         return local_file_path(uris[0])
-
-
-def export_supertonic_style(source, name, cancelled):
-    data = source.read_bytes()
-    filename = name.replace('/', '_').replace('\\', '_')
-    uris = asyncio.run(choose_files(cancelled, title='Zapisz profil Supertonic 3',
-                                   filters=[['Profil głosu JSON', [[0, '*.json']]]],
-                                   save_as=f'{filename}.json'))
-    if not uris or cancelled.is_set():
-        return False
-    local_file_path(uris[0]).write_bytes(data)
-    return True
