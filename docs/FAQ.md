@@ -53,14 +53,28 @@ Od wersji 1.0.0 pobierasz nową paczkę i instalujesz ją tym samym poleceniem. 
 
 `flatpak uninstall --user --delete-data io.github.DevVoidPL.NarratorVerse` kasuje też profile, własne głosy i pobrane modele.
 
-## Znane ograniczenia
+## Napisy, tłumaczenie i dźwięk
 
-- VerseOCR nie czyta wierszy złożonych z samych cyfr.
-- Ten sam okrzyk dwa razy pod rząd, bez przerwy między napisami, usłyszysz raz.
-- Lektor czyta też inne napisy z zaznaczonego obszaru, na przykład menu, nazwy ulic i podpisy misji. Zaznacz sam obszar dialogów, a na czas menu wstrzymaj czytanie.
-- Gdy postacie mówią szybko jedna po drugiej, lektor przyspiesza, ale może pominąć część kwestii.
-- Tłumaczenie działa zdanie po zdaniu i czasem gubi krótkie wtrącenia albo rodzaj gramatyczny.
-- VerseTTS mówi po polsku. Angielskie nazwy czyta, ale śmiech, krzyk i warczenie brzmią jak czytany tekst.
-- Pierwsze odtworzenie dźwięku w sesji czasem opóźnia się nawet o 2 sekundy.
-- Muzyka i efekty utrudniają rozpoznawanie mowy, a dobór głosu w trybie dwóch lektorów bywa błędny.
-- Nie sprawdziliśmy programu na każdej dystrybucji i karcie graficznej. Testy prowadzimy na Arch Linuksie z procesorem Ryzen 5 3600 i Radeonem RX 6600 XT.
+### Dlaczego lektor przeczytał nazwę ulicy?
+
+VerseOCR widzi tekst w zaznaczonym obszarze. Jeśli obok dialogu pojawi się nazwa ulicy lub cel misji, lektor może je przeczytać. Zawęź ramkę, zostawiając miejsce na drugi wiersz dialogu.
+
+### Czy lektor powtórzy „Ej!”, jeśli dwie postacie powiedzą to samo?
+
+Jeśli gra przez cały czas pokazuje jedno „Ej!” w tym samym miejscu, lektor odczyta je raz. Kiedy napis zniknie i po chwili wróci, lektor może przeczytać go ponownie. Krótkie mignięcie traktuje jak ciąg dalszy tego samego napisu.
+
+### Czy lektor czyta liczby?
+
+Tak, gdy są częścią tekstu, na przykład „Masz 30 sekund”. VerseOCR pomija wiersze złożone z samych cyfr, więc nie odczyta też odpowiedzi zapisanej jako samo „42”.
+
+### Co się dzieje, gdy lektor zostaje w tyle?
+
+Przy włączonym tempie adaptacyjnym lektor przyspiesza, a potem wraca do zwykłego tempa. Jeśli kolejka się zapełni, najstarsza oczekująca kwestia może wypaść.
+
+### Dlaczego w tłumaczeniu słyszę „byłem” zamiast „byłam”?
+
+Program tłumaczy zdanie po zdaniu. Z samego „I was there” trudno ustalić, kto mówi. Tłumacz może też pominąć krótkie wtrącenie.
+
+### Jak poprawić rozpoznawanie mowy w grze bez napisów?
+
+Jeśli gra ma osobne suwaki głośności, ścisz muzykę i efekty, a zostaw głośne dialogi. Tryb ASR jest w wersji alfa. Przy dwóch lektorach program może pomylić głosy postaci.

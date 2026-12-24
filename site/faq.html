@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pytania i odpowiedzi | NarratorVerse</title>
-<meta name="description" content="Wymagania, działanie bez internetu, filmy i transmisje z lektorem, licencja i znane ograniczenia NarratorVerse.">
+<meta name="description" content="Wymagania, działanie bez internetu, filmy i transmisje z lektorem, licencja i ustawienia odczytu.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -37,7 +37,7 @@
   <div class="page-intro">
     <div class="container">
       <h1>Pytania i odpowiedzi</h1>
-      <p>Najczęstsze pytania o NarratorVerse 2.0.0 i jego ograniczenia.</p>
+      <p>Jak ustawić lektora, wybrać głos i poprawić odczyt dialogów w NarratorVerse 2.0.0.</p>
     </div>
   </div>
   <div class="container page-layout">
@@ -46,7 +46,7 @@
       <ul>
         <li><a href="#dzialanie">Działanie i sprzęt</a></li>
         <li><a href="#licencja">Filmy, transmisje i licencja</a></li>
-        <li><a href="#ograniczenia">Znane ograniczenia</a></li>
+        <li><a href="#ograniczenia">Napisy, tłumaczenie i dźwięk</a></li>
       </ul>
     </nav>
     <article class="page-content">
@@ -84,18 +84,31 @@
         <summary>Czy mogę użyć VerseTTS w swoim programie albo grze?</summary>
         <p>Bez zgody autora nie. VerseTTS i modele VerseOCR są na licencji PolyForm Strict 1.0.0. Reszta kodu NarratorVerse jest na MIT.</p>
       </details>
-      <h2 id="ograniczenia">Znane ograniczenia</h2>
-      <ul>
-        <li>VerseOCR nie czyta wierszy złożonych z samych cyfr.</li>
-        <li>Ten sam okrzyk dwa razy pod rząd, bez przerwy między napisami, usłyszysz raz.</li>
-        <li>Lektor czyta też inne napisy z zaznaczonego obszaru, na przykład menu, nazwy ulic i podpisy misji. Zaznacz sam obszar dialogów, a na czas menu wstrzymaj czytanie.</li>
-        <li>Gdy postacie mówią szybko jedna po drugiej, lektor przyspiesza, ale może pominąć część kwestii.</li>
-        <li>Tłumaczenie działa zdanie po zdaniu. Czasem gubi krótkie wtrącenia albo rodzaj gramatyczny.</li>
-        <li>VerseTTS mówi po polsku. Angielskie nazwy czyta, ale śmiech, krzyk i warczenie brzmią jak czytany tekst.</li>
-        <li>Pierwsze odtworzenie dźwięku w sesji czasem opóźnia się nawet o 2 sekundy.</li>
-        <li>Muzyka i efekty utrudniają rozpoznawanie mowy, a dobór głosu w trybie dwóch lektorów bywa błędny.</li>
-        <li>Testy prowadzimy na Arch Linuksie z Ryzenem 5 3600 i Radeonem RX 6600 XT. Innych zestawów nie sprawdziliśmy.</li>
-      </ul>
+      <h2 id="ograniczenia">Napisy, tłumaczenie i dźwięk</h2>
+      <details>
+        <summary>Dlaczego lektor przeczytał nazwę ulicy?</summary>
+        <p>VerseOCR widzi tekst w zaznaczonym obszarze. Jeśli obok dialogu pojawi się nazwa ulicy lub cel misji, lektor może je przeczytać. Zawęź ramkę, zostawiając miejsce na drugi wiersz dialogu.</p>
+      </details>
+      <details>
+        <summary>Czy lektor powtórzy „Ej!”, jeśli dwie postacie powiedzą to samo?</summary>
+        <p>Jeśli gra przez cały czas pokazuje jedno „Ej!” w tym samym miejscu, lektor odczyta je raz. Kiedy napis zniknie i po chwili wróci, lektor może przeczytać go ponownie. Krótkie mignięcie traktuje jak ciąg dalszy tego samego napisu.</p>
+      </details>
+      <details>
+        <summary>Czy lektor czyta liczby?</summary>
+        <p>Tak, gdy są częścią tekstu, na przykład „Masz 30 sekund”. VerseOCR pomija wiersze złożone z samych cyfr, więc nie odczyta też odpowiedzi zapisanej jako samo „42”.</p>
+      </details>
+      <details>
+        <summary>Co się dzieje, gdy lektor zostaje w tyle?</summary>
+        <p>Przy włączonym tempie adaptacyjnym lektor przyspiesza, a potem wraca do zwykłego tempa. Jeśli kolejka się zapełni, najstarsza oczekująca kwestia może wypaść.</p>
+      </details>
+      <details>
+        <summary>Dlaczego w tłumaczeniu słyszę „byłem” zamiast „byłam”?</summary>
+        <p>Program tłumaczy zdanie po zdaniu. Z samego „I was there” trudno ustalić, kto mówi. Tłumacz może też pominąć krótkie wtrącenie.</p>
+      </details>
+      <details>
+        <summary>Jak poprawić rozpoznawanie mowy w grze bez napisów?</summary>
+        <p>Jeśli gra ma osobne suwaki głośności, ścisz muzykę i efekty, a zostaw głośne dialogi. Tryb ASR jest w wersji alfa. Przy dwóch lektorach program może pomylić głosy postaci.</p>
+      </details>
     </article>
   </div>
 </main>

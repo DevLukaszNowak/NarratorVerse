@@ -27,7 +27,7 @@ flatpak run io.github.DevVoidPL.NarratorVerse
 
 ## Co zmienia VerseOCR
 
-Lektor lepiej wychwytuje krótkie „Ej!” i „OK”. Śledzi każdy wiersz osobno, więc kiedy gra dopisuje tekst, rzadziej powtarza początek dialogu. Jeśli napis wystaje poza bok ramki, program poszerza odczyt. Wiersze złożone z samych cyfr nadal pomija.
+Lektor lepiej wychwytuje krótkie „Ej!” i „OK”. Śledzi każdy wiersz osobno, więc kiedy gra dopisuje tekst, rzadziej powtarza początek dialogu. Jeśli napis wystaje poza bok ramki, program poszerza odczyt.
 
 Po aktualizacji profile z ustawieniem **Tesseract · automatycznie** przechodzą na VerseOCR. Tesseract i RapidOCR nadal możesz wybrać w zakładce **OCR**.
 
