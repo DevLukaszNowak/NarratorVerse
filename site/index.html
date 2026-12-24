@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NarratorVerse 1.0: polski lektor do gier na Linuksie</title>
-<meta name="description" content="NarratorVerse czyta napisy z gier i tłumaczy dialogi z angielskiego lub hiszpańskiego. Własny silnik mowy VerseTTS, bez internetu i bez karty graficznej.">
+<title>NarratorVerse 2.0 | polski lektor do gier na Linuksie</title>
+<meta name="description" content="NarratorVerse czyta napisy z gier i tłumaczy dialogi z angielskiego lub hiszpańskiego. VerseOCR rozpoznaje napisy, a VerseTTS czyta je po polsku. Oba działają lokalnie.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -36,34 +36,49 @@
   <section class="hero" aria-labelledby="hero-title">
     <div class="container hero-grid">
       <div class="hero-text">
-        <h1 id="hero-title">Polski lektor do gier na&nbsp;Linuksie</h1>
-        <p class="lede">NarratorVerse czyta polskie napisy z gry i tłumaczy dialogi z angielskiego i hiszpańskiego. Jeśli gra nie ma napisów, może rozpoznać mowę z jej dźwięku. W wersji 1.0 czyta VerseTTS, własny silnik mowy, który działa bez internetu i bez karty graficznej.</p>
+        <p class="edition">NarratorVerse 2.0.0 · Linux x86_64</p>
+        <h1 id="hero-title">Polski lektor do&nbsp;gier i&nbsp;filmów</h1>
+        <p class="lede">Zaznacz napisy na ekranie. VerseOCR śledzi każdy wiersz, a VerseTTS czyta dialog po polsku. Tłumaczenie z angielskiego działa od razu, nawet bez internetu.</p>
         <div class="actions">
-          <a class="button button-primary" href="pobieranie.html">Pobierz</a>
-          <a class="button" href="instrukcja.html">Instrukcja</a>
+          <a class="button button-primary" href="pobieranie.html">Pobierz Flatpak</a>
+          <a class="button" href="instrukcja.html#ocr">Jak włączyć lektora</a>
         </div>
       </div>
-      <dl class="facts">
-        <div><dt>Wersja</dt><dd>1.0.0</dd></div>
-        <div><dt>System</dt><dd>Linux x86_64, Flatpak</dd></div>
-        <div><dt>Środowisko</dt><dd>GNOME Platform 50 z&nbsp;Flathuba</dd></div>
-        <div><dt>Licencja</dt><dd>MIT, VerseTTS osobno</dd></div>
-      </dl>
+      <figure class="dialogue">
+        <figcaption>Przykład odczytu napisów</figcaption>
+        <div class="subtitles" lang="en">Hey, wait!<br>You forgot your keys.</div>
+        <p>Ej, zaczekaj!<br>Zapomniałeś kluczy.</p>
+        <a href="porownanie.html#ocr">Porównaj VerseOCR z Tesseractem</a>
+      </figure>
       <figure class="hero-media">
         <a href="assets/interfejs-start.webp" aria-label="Powiększ widok zakładki Start">
           <img src="assets/interfejs-start.webp" width="1120" height="578" decoding="async" alt="Zakładka Start z trzema trybami odczytu i podsumowaniem ustawień profilu.">
         </a>
-        <figcaption>Zakładka Start w NarratorVerse 1.0.0.</figcaption>
+        <figcaption>Zakładka Start w NarratorVerse 2.0.0.</figcaption>
       </figure>
     </div>
   </section>
 
 
+  <section class="section" aria-labelledby="verseocr">
+    <div class="container split">
+      <div class="section-head">
+        <h2 id="verseocr">Co zmienia VerseOCR</h2>
+        <p><a href="porownanie.html#ocr">Wyniki z GTA IV i GTA V</a></p>
+      </div>
+      <div class="prose">
+        <p>Lektor lepiej radzi sobie z krótkimi odpowiedziami, takimi jak „Ej!” i „OK”. Gdy gra dopisze drugi wiersz, VerseOCR rozpoznaje, którą część dialogu już widział. Dzięki temu rzadziej słyszysz ten sam początek dwa razy.</p>
+        <p>Jeśli napis wystaje z boku ramki, program poszerzy odczyt. Zostaw w ramce miejsce na oba wiersze, ale omiń minimapę i nazwy ulic.</p>
+        <p>Polskie kwestie lektor czyta bez tłumaczenia. Do hiszpańskich pobierz w zakładce <strong>Modele</strong> tłumaczenie Argos ES→EN.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="section" aria-labelledby="versetts">
     <div class="container">
       <div class="section-head">
-        <h2 id="versetts">VerseTTS, nowy silnik mowy</h2>
-        <p>Powstał na potrzeby tego programu i jest w paczce. <a href="porownanie.html">Porównanie z Piperem i Chatterboxem</a></p>
+        <h2 id="versetts">Jak brzmi lektor</h2>
+        <p>Wbudowany głos VerseTTS działa na procesorze. <a href="porownanie.html">Porównanie z Piperem i Chatterboxem</a></p>
       </div>
       <ul class="modes">
         <li>
@@ -92,7 +107,7 @@
       <ul class="modes">
         <li>
           <h3>Napisy z ekranu</h3>
-          <p>Zaznacz miejsce, w którym gra wyświetla napisy. Lektor przeczyta tekst rozpoznany przez Tesseract lub RapidOCR.</p>
+          <p>Zaznacz miejsce, w którym gra wyświetla napisy. VerseOCR odczyta je na Twoim komputerze, a lektor przeczyta po polsku.</p>
           <p class="mode-note">Obszar napisów, głos i wybraną aplikację audio zapamiętuje profil.</p>
         </li>
         <li>
@@ -112,7 +127,7 @@
     <div class="container">
       <div class="section-head">
         <h2 id="interfejs">Interfejs</h2>
-        <p>Zrzuty z wersji 1.0.0. Kliknij obraz, aby go powiększyć.</p>
+        <p>Zrzuty z wersji 2.0.0. Kliknij obraz, aby go powiększyć.</p>
       </div>
       <div class="interface-gallery">
         <figure>

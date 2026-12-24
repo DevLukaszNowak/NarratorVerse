@@ -13,7 +13,7 @@ NEEDED_LINES = {'above': 2, 'below': 2, 'left': 3, 'right': 3}
 CHECK_INTERVAL = 1.5
 
 
-def cut_side(frame, region):
+def cut_side(frame, region, sides=tuple(NEEDED_LINES)):
     """Side of the region behind which the subtitle goes on, with the size of the part left out."""
     x, y = max(0.0, region.x - MARGIN_X), max(0.0, region.y - MARGIN_Y)
     wider = NormalizedRect(x, y, min(0.999, region.x + region.width + MARGIN_X) - x, min(0.999, region.y + region.height + MARGIN_Y) - y)
@@ -30,9 +30,9 @@ def cut_side(frame, region):
     for left, top, right, bottom in inside:
         high = bottom - top
         long = right - left >= 6 * high
-        if long and left < first_x - high / 2:
+        if long and 'left' in sides and left < first_x - high / 2:
             return 'left', round(right - left)
-        if long and right > last_x + high / 2:
+        if long and 'right' in sides and right > last_x + high / 2:
             return 'right', round(right - left)
         for other in lines:
             if other in inside or not 0.6 <= (other[3] - other[1]) / high <= 1.6 or other[2] <= left or other[0] >= right:
@@ -45,6 +45,8 @@ def cut_side(frame, region):
 
 
 class RegionWatch:
+    sides = tuple(NEEDED_LINES)
+
     def __init__(self):
         self.reset()
 
@@ -58,7 +60,7 @@ class RegionWatch:
         if self.side or not text or text == self._text or self._checked_at is not None and now - self._checked_at < CHECK_INTERVAL:
             return
         self._text, self._checked_at = text, now
-        cut = cut_side(frame, region)
+        cut = cut_side(frame, region, self.sides)
         if cut is None:
             return
         side, size = cut

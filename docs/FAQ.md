@@ -2,11 +2,11 @@
 
 ## Czy program działa bez internetu?
 
-Tak. Po instalacji działają bez sieci głos VerseTTS, odczyt polskich i angielskich napisów oraz tłumaczenie z angielskiego. Internet jest potrzebny do instalacji i do pobrania dodatków z zakładki **Modele**. Obraz, dźwięk, teksty i nagrania głosu zostają na Twoim komputerze.
+Tak. Po instalacji działają bez sieci głos VerseTTS, odczyt napisów oraz tłumaczenie z angielskiego. Internet jest potrzebny do instalacji i do pobrania dodatków z zakładki **Modele**. Obraz, dźwięk, teksty i nagrania głosu zostają na Twoim komputerze.
 
 ## Jaki sprzęt jest potrzebny?
 
-Linux x86_64 z Flatpakiem, PipeWire i portalem udostępniania ekranu. Paczka zajmuje około 0,5 GB, a środowisko GNOME Platform 50 dochodzi osobno, jeśli go nie masz.
+Linux x86_64 z Flatpakiem, PipeWire i portalem udostępniania ekranu. Pobierasz 229 MB. Po instalacji program zajmuje około 515 MB, a środowisko GNOME Platform 50 dochodzi osobno, jeśli go nie masz.
 
 | Funkcja | Czego wymaga |
 |---|---|
@@ -31,7 +31,7 @@ Zgoda nie obejmuje głosów utworzonych z nagrania. Dodatek, który je tworzy, z
 
 ## Czy mogę użyć VerseTTS w swoim programie albo grze?
 
-Bez zgody autora nie. VerseTTS jest na licencji PolyForm Strict 1.0.0, która pozwala na użytek niekomercyjny bez zmian i dalszego rozpowszechniania. Reszta kodu NarratorVerse jest na MIT.
+Bez zgody autora nie. VerseTTS i modele VerseOCR są na licencji PolyForm Strict 1.0.0, która pozwala na użytek niekomercyjny bez zmian i dalszego rozpowszechniania. Reszta kodu NarratorVerse jest na MIT.
 
 ## Czym różnią się VerseTTS, Piper i Chatterbox?
 
@@ -55,8 +55,9 @@ Od wersji 1.0.0 pobierasz nową paczkę i instalujesz ją tym samym poleceniem. 
 
 ## Znane ograniczenia
 
-- Bardzo krótkie okrzyki, na przykład „So…”, czasem giną. Napis pojawiający się litera po literze bywa przeczytany w dwóch częściach.
-- Ten sam dialog może zostać przeczytany dwa razy, gdy napis na moment zniknie z obrazu. Pomaga **Blokuj ponowny odczyt** w OCR.
+- VerseOCR nie czyta wierszy złożonych z samych cyfr.
+- Ten sam okrzyk dwa razy pod rząd, bez przerwy między napisami, usłyszysz raz.
+- Lektor czyta też inne napisy z zaznaczonego obszaru, na przykład menu, nazwy ulic i podpisy misji. Zaznacz sam obszar dialogów, a na czas menu wstrzymaj czytanie.
 - Gdy postacie mówią szybko jedna po drugiej, lektor przyspiesza, ale może pominąć część kwestii.
 - Tłumaczenie działa zdanie po zdaniu i czasem gubi krótkie wtrącenia albo rodzaj gramatyczny.
 - VerseTTS mówi po polsku. Angielskie nazwy czyta, ale śmiech, krzyk i warczenie brzmią jak czytany tekst.

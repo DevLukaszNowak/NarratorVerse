@@ -34,7 +34,7 @@
  let uiScale=storedScale(),appliedScale=1;
  $: effectiveScale=uiScale==='auto'?autoScale():Number(uiScale)||1;
  $: void applyScale(effectiveScale);
- const ocrEngines:Record<string,string>={'':'Tesseract · automatycznie','tesseract-fast-eng':'Tesseract','rapidocr-local':'RapidOCR'};
+ const ocrEngines:Record<string,string>={'verse-ocr':'VerseOCR','tesseract-fast-eng':'Tesseract','rapidocr-local':'RapidOCR'};
  const subtitleLanguages:Record<string,string>={english_to_polish:t.english,spanish_to_polish:t.spanish,polish:t.polish};
  const asrPresets:Record<string,string>={early:'Wcześniejszy podział',quick:'Szybsza reakcja',context:'Dłuższy kontekst'};
  let tab:Tab='start',settingsSection:SettingsSection='profiles',asrMounted=false,voiceEngine:string|null=null;
@@ -57,13 +57,16 @@
  $: profile=profiles?.profiles.find(p=>p.id===profiles?.selected);
  $: if(profile)form=receiveProfile(form,profile);
  $: draft=form?.values||{};
+ $: ocrEngine=draft.ocr_provider_id||(profiles as any)?.ocr_engine||'verse-ocr';
+ $: translating=!!draft.subtitle_language_auto||draft.subtitle_language_mode!=='polish';
  $: subtitleLanguage=subtitleLanguages[draft.subtitle_language_mode||'english_to_polish'];
  function chooseLanguage(value:string){
    edit('subtitle_language_auto',value==='auto');
    if(value!=='auto')edit('subtitle_language_mode',value);
+   else if(draft.subtitle_language_mode==='polish')edit('subtitle_language_mode','english_to_polish');
  }
  $: missingSpanishOcr=!draft.subtitle_language_auto&&draft.subtitle_language_mode==='spanish_to_polish'&&components.length>0&&
-   (draft.ocr_provider_id!=='rapidocr-local'&&!components.some(c=>c.component_id==='ocr.spanish-local'&&c.installed));
+   (ocrEngine==='tesseract-fast-eng'&&!components.some(c=>c.component_id==='ocr.spanish-local'&&c.installed));
  $: missingSpanishTranslation=!draft.subtitle_language_auto&&draft.subtitle_language_mode==='spanish_to_polish'&&components.length>0&&
    ['translation.opus-es-en','translation.opus-en-pl'].some(id=>!components.some(c=>c.component_id===id&&c.installed));
  $: dirty=!!form&&isDirty(form);
@@ -319,7 +322,7 @@
      <section class="panel" aria-labelledby="start-profile-heading">
       <div class="panel-head"><h2 id="start-profile-heading">Konfiguracja profilu {profile.name}</h2><button class="link" on:click={()=>openSettings('profiles')}>Zarządzaj profilami</button></div>
       <dl class="profile-lines">
-       <div><dt>OCR</dt><dd>{ocrEngines[draft.ocr_provider_id||'']||draft.ocr_provider_id} · {subtitleLanguage} · {engineLabel(engines,draft.tts_provider_id)}</dd><dd><button class="link" on:click={()=>void go('ocr','recognition')}>Ustawienia OCR</button></dd></div>
+       <div><dt>OCR</dt><dd>{ocrEngines[ocrEngine]||ocrEngine} · {subtitleLanguage} · {engineLabel(engines,draft.tts_provider_id)}</dd><dd><button class="link" on:click={()=>void go('ocr','recognition')}>Ustawienia OCR</button></dd></div>
        <div><dt>ASR</dt><dd>{asrOptions.asr_engine==='parakeet'?'Parakeet v3':'Whisper Small'} · {asrOptions.source_language==='es'?t.spanish:t.english} · {asrPresets[asrOptions.preset||'quick']||asrOptions.preset} · {asrOptions.tts_enabled===false?'Lektor wyłączony':engineLabel(engines,asrOptions.tts_provider_id)}</dd><dd><button class="link" on:click={()=>void go('asr','asr-options')}>Ustawienia ASR</button></dd></div>
        <div><dt>Szybki odczyt</dt><dd>{engineLabel(engines,quickOptions.tts_provider_id)} · {formatRate(quickOptions.speech_rate)} · Ustawienia niezależne od profilu</dd><dd><button class="link" on:click={()=>void go('quick','quick-voice')}>Głos odczytu</button></dd></div>
       </dl>
@@ -384,15 +387,18 @@
       <section class="panel stack" id="recognition" aria-label={t.recognition}>
        <h2>{t.recognition}</h2>
        <p class="hint">{u.recognitionHint}</p>
+       <label class="check"><input type="checkbox" checked={translating} disabled={locked} on:change={e=>chooseLanguage(e.currentTarget.checked?'auto':'polish')}/><span>Tłumacz napisy na polski</span></label>
+       {#if !translating}<p class="hint">Program czyta napisy tak, jak są na ekranie. Wybierz to, gdy gra ma polskie napisy.</p>{/if}
        <div class="fields">
-        <label>{t.engine}<select value={draft.ocr_provider_id} disabled={locked} on:change={e=>edit('ocr_provider_id',e.currentTarget.value)}><option value="">Tesseract · automatycznie</option><option value="tesseract-fast-eng">Tesseract</option><option value="rapidocr-local">RapidOCR</option></select></label>
-        <label>{t.language}<select value={draft.subtitle_language_auto?'auto':draft.subtitle_language_mode} disabled={locked} on:change={e=>chooseLanguage(e.currentTarget.value)}><option value="auto">{t.autoLanguage}</option><option value="english_to_polish">{t.english}</option><option value="spanish_to_polish">{t.spanish}</option><option value="polish">{t.polish}</option></select></label>
-        {#if draft.subtitle_language_auto||draft.subtitle_language_mode!=='polish'}<label>{t.translationProfile}<select value={draft.translation_profile_id||'balanced'} disabled={locked} on:change={e=>edit('translation_profile_id',e.currentTarget.value)}><option value="balanced">{t.balanced}</option><option value="fast">{t.fast}</option></select></label>{/if}
+        <label>{t.engine}<select value={ocrEngine} disabled={locked} on:change={e=>edit('ocr_provider_id',e.currentTarget.value)}><option value="verse-ocr">VerseOCR</option><option value="tesseract-fast-eng">Tesseract</option><option value="rapidocr-local">RapidOCR</option></select></label>
+        {#if translating}<label>{t.language}<select value={draft.subtitle_language_auto?'auto':draft.subtitle_language_mode} disabled={locked} on:change={e=>chooseLanguage(e.currentTarget.value)}><option value="auto">{t.autoLanguage}</option><option value="english_to_polish">{t.english}</option><option value="spanish_to_polish">{t.spanish}</option></select></label>
+        <label>{t.translationProfile}<select value={draft.translation_profile_id||'balanced'} disabled={locked} on:change={e=>edit('translation_profile_id',e.currentTarget.value)}><option value="balanced">{t.balanced}</option><option value="fast">{t.fast}</option></select></label>{/if}
        </div>
        {#if draft.subtitle_language_auto}<p class="hint">Program rozpozna język po pierwszych kwestiach. Zaczyna od ostatnio używanego: {subtitleLanguage}.</p>{/if}
-       {#if draft.subtitle_language_auto||draft.subtitle_language_mode!=='polish'}<p class="hint">{translationHint}</p>{/if}
-       {#if missingSpanishOcr}<p class="hint">Zainstaluj w Modelach hiszpański Tesseract albo wybierz RapidOCR.</p>{/if}
+       {#if translating}<p class="hint">{translationHint}</p>{/if}
+       {#if missingSpanishOcr}<p class="hint">Zainstaluj w Modelach hiszpański Tesseract albo wybierz VerseOCR.</p>{/if}
        {#if missingSpanishTranslation}<p class="hint">W Modelach zainstaluj Argos ES→EN i EN→PL.</p>{/if}
+       {#if ocrEngine!=='verse-ocr'}
        <label class="check">
         <input type="checkbox" checked={draft.repeat_guard_enabled===true}
          disabled={locked} aria-describedby="repeat-guard-hint"
@@ -406,10 +412,11 @@
           disabled={locked} on:input={e=>edit('repeat_guard_ms',Math.round(e.currentTarget.valueAsNumber*1000))}/>
         </label>
        {/if}
+       {/if}
        <details><summary>{u.advanced}</summary>
         <div class="stack">
-         {#if draft.ocr_provider_id!=='rapidocr-local'}<label class="compact-field">{t.mode}<select value={form.ocrMode} disabled={locked} on:change={e=>{if(form)form=editOcr(form,e.currentTarget.value);}}><option value="automatic">{t.automatic}</option><option value="classic">{t.classic}</option></select></label>{:else}<p class="hint">{t.rapidHint}</p>{/if}
-         <div class="fields">{#each numberFields as [key,label,min,max,step]}<label>{t[label]}<input type="number" {min} {max} {step} value={draft[key]} disabled={locked} on:input={e=>edit(key,Number(e.currentTarget.value))}/></label>{/each}</div>
+         {#if ocrEngine==='tesseract-fast-eng'}<label class="compact-field">{t.mode}<select value={form.ocrMode} disabled={locked} on:change={e=>{if(form)form=editOcr(form,e.currentTarget.value);}}><option value="automatic">{t.automatic}</option><option value="classic">{t.classic}</option></select></label>{:else if ocrEngine==='rapidocr-local'}<p class="hint">{t.rapidHint}</p>{/if}
+         <div class="fields">{#each ocrEngine==='verse-ocr'?numberFields.slice(0,1):numberFields as [key,label,min,max,step]}<label>{t[label]}<input type="number" {min} {max} {step} value={draft[key]} disabled={locked} on:input={e=>edit(key,Number(e.currentTarget.value))}/></label>{/each}</div>
          <div class="panel-foot"><button disabled={locked} on:click={()=>void resetSection('recognition')}><Icon name="reset"/>Przywróć ustawienia rozpoznawania</button></div>
         </div>
        </details>

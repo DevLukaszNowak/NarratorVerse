@@ -3,13 +3,13 @@ import unicodedata
 from difflib import SequenceMatcher
 
 COMMON_WORDS = {
-    'pl': """ale aby bardzo bedzie bez byc bym byl byla bylo byly ci cie co cos czy czego dla dlaczego dobra dobrze gdy gdzie go ich im
+    'pl': """ale aby bardzo bedzie bez byc bym byl byla bylo byly ci cie co cos czy czego dla do dlaczego dobra dobrze gdy gdzie go ich im
         jak jakis jego jej jest jestem jestes jesli juz kiedy kto ktory ktora ktore mam mamy masz mi mnie moj moja moze mozesz musi musimy musisz my
         na nam nas nasz nic nie niech nigdy nim niz od on ona oni pan pani po pod prosze przed przez przy sa sie skad sobie stad ta tak tam te tego tej ten teraz
         tez to tu tutaj twoj twoja ty tylko tym w was wiem wiesz wszystko wszyscy wy wiec z za ze zeby""",
     'en': """about all am an and any are at be been but by can come could did didn do does doesn don for from get go going good got had has have he her here him his how
         if into is isn it its just know let ll look me my not now of off okay on one our out over re right see she should so some take than that the them then there these
-        they think this time up us ve want was we were what when where who why will with won would yeah yes you your""",
+        they think this time to up us ve want was we were what when where who why will with won would yeah yes you your""",
     'es': """ahora al algo alguien aqui asi bien como con cuando de del donde el ella ellos en era eres es esa ese eso esta estaba estan estas este esto estoy
         gracias ha hace hacer hasta hay la las le les lo los mas mi muy nada nadie necesito nosotros nunca para pero por porque puede puedo que quien quiero se
         ser si sin sobre solo soy su tambien te tengo tiene tienes todo todos tu un una usted vamos ver y ya yo""",
@@ -62,3 +62,26 @@ class LanguageWatch:
             return ''
         self.current = best
         return best
+
+
+ORDERS = frozenset('run help wait hey hold move hurry follow watch listen please thanks man guys something anything nothing everything someone everyone never again'.split())
+
+
+class PolishWatch:
+    """Finds subtitles that are already Polish while a translation is switched on."""
+    def __init__(self):
+        self.polish = False
+
+    def expects(self, text):
+        scores = language_scores(text)
+        words = words_of(text)
+        polish = scores.pop('pl')
+        scores['en'] += sum(word in ORDERS for word in words) + (words[-2:] == ['i', 'do'])
+        other = max(scores.values())
+        if polish > other and (any(c in LETTERS['pl'] for c in text.casefold()) or polish + words.count('to') >= 2):
+            return True
+        return self.polish and other <= polish
+
+    def heard(self, text):
+        self.polish = self.expects(text)
+        return self.polish

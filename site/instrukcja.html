@@ -58,15 +58,15 @@
     </nav>
     <article class="page-content">
       <h2 id="ocr">Odczyt napisów z ekranu (OCR)</h2>
-      <p>Dane Tesseracta dla polskiego i angielskiego są w paczce. Hiszpański, RapidOCR i modele ASR doinstalujesz w <strong>Modelach</strong>.</p>
+      <p>Napisy odczytuje VerseOCR, który działa od razu po polsku, angielsku i hiszpańsku. W paczce jest też Tesseract dla polskiego i angielskiego. RapidOCR, hiszpański Tesseract i modele ASR doinstalujesz w <strong>Modelach</strong>.</p>
       <ol>
         <li>Włącz napisy w grze i przejdź w NarratorVerse do <strong>OCR</strong>.</li>
-        <li>Zostaw język napisów na <strong>Rozpoznaj automatycznie</strong> albo wybierz go ręcznie. Program ustala język po pierwszych kwestiach. Jeśli Tesseract myli litery, wypróbuj RapidOCR na tym samym fragmencie gry.</li>
+        <li>Zaznacz <strong>Tłumacz napisy na polski</strong>, jeśli gra jest po angielsku lub hiszpańsku. Język zostaw na <strong>Rozpoznaj automatycznie</strong> albo wybierz go ręcznie. Polskie napisy program czyta bez tłumaczenia.</li>
         <li>Jako rodzaj źródła wybierz <strong>Okno</strong> albo <strong>Ekran</strong>. Zapisz zmiany profilu, naciśnij <strong>Wybierz źródło</strong> i potwierdź udostępnianie w oknie systemowym.</li>
         <li>Otwórz <strong>Wybierz obszar napisów</strong> i zaznacz prostokąt wokół napisów w podglądzie. Zostaw miejsce na wszystkie wiersze i całą szerokość najdłuższych napisów. Gdy obszar ucina tekst, program o tym powie. Jeśli obok dialogów widać minimapę lub znaczniki zadań, zostaw je poza zaznaczeniem. Zatwierdź obszar i wybierz <strong>Rozpocznij czytanie</strong>.</li>
       </ol>
       <p><strong>Wstrzymaj</strong> zatrzymuje czytanie i zostawia udostępnianie włączone. <strong>Zatrzymaj</strong> kończy sesję i zamyka przechwytywanie. Profil pamięta prostokąt napisów. System może ponownie poprosić o zgodę na udostępnianie.</p>
-      <p>W OCR możesz włączyć <strong>Blokuj ponowny odczyt</strong>. Okno wynosi od 1 do 10 sekund od rozpoczęcia odczytu, domyślnie 4,5 sekundy. Opcja może pominąć również celowo powtórzoną kwestię. Przy zwykłych seriach typu „Gazu! Gazu! Gazu!” przydaje się skracanie powtórzeń przed syntezą.</p>
+      <p>Tesseract i RapidOCR mają opcję <strong>Blokuj ponowny odczyt</strong>. VerseOCR jej nie potrzebuje. Okno wynosi od 1 do 10 sekund od rozpoczęcia odczytu, domyślnie 4,5 sekundy. Opcja może pominąć również celowo powtórzoną kwestię. Przy zwykłych seriach typu „Gazu! Gazu! Gazu!” przydaje się skracanie powtórzeń przed syntezą.</p>
 
       <h2 id="asr">Lektor z dźwięku gry (ASR)</h2>
       <p>ASR jest w wersji alfa. Rozpoznaje mowę z wybranego strumienia za pomocą Whisper Small lub Parakeet v3. Oba modele pracują na procesorze, a Parakeet jest zwykle szybszy. Muzyka i efekty mogą zasłonić dialog, a przygotowanie tłumaczenia i głosu zajmuje trochę czasu. Program pokazuje fragmenty w kolejności i może pominąć część przy szybkiej wymianie zdań.</p>
@@ -143,11 +143,11 @@
       </details>
       <details>
         <summary>Lektor czyta fragmenty interfejsu gry albo gubi litery</summary>
-        <p>Zawęź zaznaczenie do miejsca, w którym pojawiają się napisy. Upewnij się, że obszar obejmuje także drugi wiersz i że język źródłowy zgadza się z ustawieniem OCR. Jeśli gra pozwala zmienić wygląd napisów, zwiększ ich rozmiar lub włącz tło. Następnie porównaj Tesseract i RapidOCR.</p>
+        <p>Zawęź zaznaczenie do miejsca, w którym pojawiają się napisy. Upewnij się, że obszar obejmuje także drugi wiersz i że język źródłowy zgadza się z ustawieniem OCR. Jeśli gra pozwala zmienić wygląd napisów, zwiększ ich rozmiar lub włącz tło. Możesz też porównać VerseOCR z Tesseractem i RapidOCR.</p>
       </details>
       <details>
         <summary>Zdanie powtarza się albo lektor pomija część dialogu</summary>
-        <p>Sprawdź, czy napis nie znika na moment podczas zmiany ujęcia. W OCR możesz wypróbować blokadę ponownego odczytu. Jeśli kolejka narasta, porównaj ten sam dialog na głosie VerseTTS i sprawdź ustawienie adaptacyjnego tempa.</p>
+        <p>Sprawdź, czy napis nie znika na moment podczas zmiany ujęcia. Jeśli używasz Tesseracta lub RapidOCR, włącz blokadę ponownego odczytu. Jeśli kolejka narasta, porównaj ten sam dialog na głosie VerseTTS i sprawdź ustawienie adaptacyjnego tempa.</p>
       </details>
       <details>
         <summary>ASR lub przyciszanie nie widzi dźwięku gry</summary>

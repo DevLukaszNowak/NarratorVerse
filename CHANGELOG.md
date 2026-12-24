@@ -1,5 +1,23 @@
 # Historia wydań
 
+## 2.0.0
+
+Wydanie z 24 grudnia 2026.
+
+**VerseOCR**
+
+- Własny silnik odczytu napisów, domyślny w nowych profilach i w profilach z opcją „Tesseract · automatycznie”. Tesseract i RapidOCR zostają do wyboru.
+- Śledzi każdy wiersz osobno. Lepiej rozpoznaje krótkie kwestie, takich jak „Ej” czy „Ok”, i rzadziej czyta coś dwa razy.
+- Czyta hiszpański bez pobierania danych Tesseracta. Tłumaczenie Argos ES→EN nadal pobierasz w Modelach.
+- Gdy napis wychodzi poza bok zaznaczonego obszaru, program sam poszerza odczyt.
+
+**Czytanie**
+
+- Jeśli napis nadal jest widoczny po pauzie, lektor czyta przerwane zdanie od początku.
+- Polskie napisy są czytane bez tłumaczenia, nawet gdy tłumaczenie jest włączone.
+- Tłumaczenie włącza się i wyłącza jednym polem w OCR.
+- Skracanie powtórzeń działa według nowych zasad: „Nie, nie, nie!” brzmi „Nie!”, długa seria najwyżej trzy razy, a zająknięcie jak całe słowo.
+
 ## 1.0.0
 
 Wydanie z 24 grudnia 2026.

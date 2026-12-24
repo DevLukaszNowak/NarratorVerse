@@ -37,7 +37,7 @@
   <div class="page-intro">
     <div class="container">
       <h1>Pobieranie i instalacja</h1>
-      <p>NarratorVerse 1.0.0 to jedna paczka Flatpak z głosem VerseTTS w środku.</p>
+      <p>NarratorVerse 2.0.0 to jedna paczka Flatpak z głosem VerseTTS i odczytem napisów VerseOCR w środku.</p>
     </div>
   </div>
   <div class="container page-layout">
@@ -53,9 +53,10 @@
     </nav>
     <article class="page-content">
       <h2 id="wydanie">Pobierz NarratorVerse</h2>
-      <p>Na GitHubie znajdziesz plik <code>.flatpak</code> i jego sumę SHA-256. Paczka 1.0.0 to około 220 MB pobierania i 510 MB po instalacji. Masz już wersję 0.4.0 lub starszą? Zacznij od <a href="#aktualizacja">aktualizacji</a>.</p>
+      <p>Pobierz oba pliki do jednego katalogu. Paczka zajmuje 229 MB. Jeśli masz wersję 1.0.0, zamknij ją i wykonaj zwykłą instalację poniżej. Zachowasz profile i głosy. Masz już wersję 0.4.0 lub starszą? Zacznij od <a href="#aktualizacja">aktualizacji</a>.</p>
       <div class="actions">
-        <a class="button button-primary" href="https://github.com/DevLukaszNowak/NarratorVerse/releases/latest">Pobierz z GitHuba</a>
+        <a class="button button-primary" href="https://github.com/DevLukaszNowak/NarratorVerse/releases/download/v2.0.0/NarratorVerse-2.0.0-x86_64.flatpak">Flatpak 2.0.0</a>
+        <a class="button" href="https://github.com/DevLukaszNowak/NarratorVerse/releases/download/v2.0.0/NarratorVerse-2.0.0-x86_64.flatpak.sha256">Suma SHA-256</a>
       </div>
 
       <h2 id="instalacja">Instalacja</h2>
@@ -67,16 +68,18 @@
       <ol start="3">
         <li>Umieść paczkę i plik z sumą SHA-256 w tym samym katalogu. Otwórz w nim terminal. Po sprawdzeniu sumy zainstaluj paczkę i uruchom program.</li>
       </ol>
-      <pre tabindex="0" aria-label="Polecenia sprawdzenia, instalacji i uruchomienia"><code>sha256sum -c NarratorVerse-1.0.0-x86_64.flatpak.sha256 &amp;&amp;
-flatpak install --user --or-update --bundle ./NarratorVerse-1.0.0-x86_64.flatpak &amp;&amp;
+      <pre tabindex="0" aria-label="Polecenia sprawdzenia, instalacji i uruchomienia"><code>sha256sum -c NarratorVerse-2.0.0-x86_64.flatpak.sha256 &amp;&amp;
+flatpak install --user --or-update --bundle ./NarratorVerse-2.0.0-x86_64.flatpak &amp;&amp;
 flatpak run io.github.DevVoidPL.NarratorVerse</code></pre>
       <p>Zaraz po instalacji działają bez internetu głos VerseTTS, odczyt polskich i angielskich napisów oraz tłumaczenie z angielskiego.</p>
       <p><a href="instrukcja.html#ocr">Zobacz instrukcję odczytu napisów</a></p>
 
       <h2 id="aktualizacja">Aktualizacja ze starszej wersji</h2>
-      <p>Starsze wydania instalowały się w gałęzi Flatpaka <code>beta</code>, a 1.0.0 jest w gałęzi <code>stable</code>. Zamknij program, usuń starą wersję i zainstaluj nową. Profile, głosy i pobrane modele zostają na dysku.</p>
+      <p>Wersja 1.0.0 nie wymaga odinstalowania. Profile z opcją „Tesseract · automatycznie” przejdą na VerseOCR. Silnik możesz zmienić w zakładce OCR.</p>
+      <h3>Wersja 0.4.0 i starsze</h3>
+      <p>Te wydania instalowały się w gałęzi Flatpaka <code>beta</code>, a od 1.0.0 są w gałęzi <code>stable</code>. Zamknij program, usuń starą wersję i zainstaluj nową. Profile, głosy i pobrane modele zostają na dysku.</p>
       <pre tabindex="0" aria-label="Polecenia aktualizacji"><code>flatpak uninstall --user io.github.DevVoidPL.NarratorVerse//beta
-flatpak install --user --bundle ./NarratorVerse-1.0.0-x86_64.flatpak</code></pre>
+flatpak install --user --bundle ./NarratorVerse-2.0.0-x86_64.flatpak</code></pre>
       <p>Nie dodawaj opcji <code>--delete-data</code>. Przy pierwszym uruchomieniu program zrobi kopię ustawień i przeniesie profile na VerseTTS. Jeśli twoje profile korzystały z Pipera albo Chatterboxa, pobierz go w <strong>Modelach</strong>, a wrócą do dawnych głosów. Własne głosy ONNX i Chatterbox zostają.</p>
 
       <h2 id="dodatki">Dodatki</h2>
@@ -90,8 +93,8 @@ flatpak install --user --bundle ./NarratorVerse-1.0.0-x86_64.flatpak</code></pre
             <tr><td>Whisper Small</td><td>490 MB</td><td>rozpoznawanie mowy</td></tr>
             <tr><td>Parakeet v3</td><td>670 MB</td><td>rozpoznawanie mowy, szybszy</td></tr>
             <tr><td>Dobór głosu w ASR</td><td>2 MB</td><td>lektor dwugłosowy</td></tr>
-            <tr><td>Hiszpański: napisy i tłumaczenie</td><td>2 MB i 290 MB</td><td>napisy i mowa po hiszpańsku</td></tr>
-            <tr><td>RapidOCR</td><td>27 MB</td><td>drugi silnik odczytu napisów</td></tr>
+            <tr><td>Hiszpański: tłumaczenie</td><td>290 MB</td><td>napisy i mowa po hiszpańsku, dane dla Tesseracta to dodatkowe 2 MB</td></tr>
+            <tr><td>RapidOCR</td><td>27 MB</td><td>dodatkowy silnik odczytu napisów</td></tr>
             <tr><td>Piper i głos Voidek</td><td>34 MB i 64 MB</td><td>głosy ONNX</td></tr>
             <tr><td>Chatterbox</td><td>1,45 GB</td><td>głosy na karcie graficznej</td></tr>
           </tbody>

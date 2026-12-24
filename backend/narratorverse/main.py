@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import hashlib
+import locale
 import logging
 from logging.handlers import RotatingFileHandler
 import math
@@ -36,6 +37,7 @@ from .protocol import Writer, decode, MAX_FRAME
 from .addons import CHATTERBOX_COMPONENT, PIPER_ID, VOICE_TRAINING_ID, VOIDEK_ID, addon_definitions, describe_addons
 from .components import ComponentManager
 from .migration import migrate, moved_engines, remove_retired, restore, retired_data
+from .verse_ocr.provider import VerseOcrProvider
 from .verse_tts import VerseTtsProvider, VERSE_ID
 from .verse_voice import VerseVoice
 from .ocr_log import record_timing
@@ -307,6 +309,8 @@ class Backend(QObject):
         self.capture = CaptureGate(PortalScreenCaptureProvider(QtPortalScreenCastBackend()))
         self.ocr = TesseractOcrProvider()
         self.rapid = RapidOcrProvider()
+        self.verse_ocr = VerseOcrProvider()
+        engines = [self.verse_ocr, self.ocr, self.rapid] if self.verse_ocr.available else [self.ocr, self.rapid]
         self.argos = ArgosCTranslate2TranslationProvider(
             spanish_component_path=config.NARRATOR_COMPONENTS_DIR / ARGOS_SPANISH_COMPONENT_ID,
         )
@@ -352,7 +356,7 @@ class Backend(QObject):
         self.chatterbox_refreshing = False
         self.region_confirmed = False
         self.region_required = False
-        self.pipeline = StandalonePipeline(self.capture, self.ocr, self.translator, self.ocr_tts, self.audio, NoGameRequirement(), ocr_providers=(self.rapid,),
+        self.pipeline = StandalonePipeline(self.capture, engines[0], self.translator, self.ocr_tts, self.audio, NoGameRequirement(), ocr_providers=engines[1:],
             exact_cooldown=self.experiments.exact_cooldown,
             diagnostic=self.record_ocr_event,
             bypass_translation_cache=self.experiments.bypass_translation_cache)
@@ -516,7 +520,7 @@ class Backend(QObject):
              'component': chatterbox_component, 'message': chatterbox_issue},
         ]
         asr_options = self.profiles.asr_options()
-        return {**self.profiles.data, 'engines_moved': moved_engines(self.profiles.data), 'voices': voices, 'engines': engines, 'asr_options': asr_options,
+        return {**self.profiles.data, 'engines_moved': moved_engines(self.profiles.data), 'voices': voices, 'engines': engines, 'ocr_engine': self.pipeline.default_ocr_provider_id, 'asr_options': asr_options,
                 'asr_components': [] if legacy_asr_requested() else
                     [ASR_RUNTIME_ID, ASR_ENGINE_MODELS[asr_options['asr_engine']]],
                 'paths': {'config': str(config.CONFIG_DIR), 'data': str(config.DATA_DIR), 'cache': str(config.CACHE_DIR), 'state': str(config.STATE_DIR)}}
@@ -946,7 +950,7 @@ class Backend(QObject):
         self.quick.shutdown()
         self.pipeline.shutdown()
         self.audio.audio._stop_all()
-        for provider in (self.ocr, self.rapid, self.translator, self.tts, self.chatterbox): provider.close()
+        for provider in (self.verse_ocr, self.ocr, self.rapid, self.translator, self.tts, self.chatterbox): provider.close()
         self.verse.release()
         if self.argos is not self.translator: self.argos.close()
         self.capture.close()
@@ -965,6 +969,7 @@ def main():
     for p in (config.CONFIG_DIR, config.STATE_DIR, config.CACHE_DIR, config.DATA_DIR):
         p.mkdir(parents=True, exist_ok=True, mode=0o700)
     app = QGuiApplication(['NarratorVerse-backend'])
+    locale.setlocale(locale.LC_NUMERIC, 'C')  # onnxruntime loaded with a decimal comma returns garbage without an error
     app.setApplicationName(config.APP_NAME)
     app.setOrganizationDomain(config.APP_ID)
     app.setDesktopFileName(config.APP_ID)

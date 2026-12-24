@@ -37,7 +37,7 @@
   <div class="page-intro">
     <div class="container">
       <h1>Pytania i odpowiedzi</h1>
-      <p>Najczęstsze pytania o NarratorVerse 1.0.0 i jego ograniczenia.</p>
+      <p>Najczęstsze pytania o NarratorVerse 2.0.0 i jego ograniczenia.</p>
     </div>
   </div>
   <div class="container page-layout">
@@ -53,7 +53,7 @@
       <h2 id="dzialanie">Działanie i sprzęt</h2>
       <details>
         <summary>Czy program działa bez internetu?</summary>
-        <p>Tak. Po instalacji działają bez sieci głos VerseTTS, odczyt polskich i angielskich napisów oraz tłumaczenie z angielskiego. Internet jest potrzebny do instalacji i do pobrania dodatków z zakładki <strong>Modele</strong>. Obraz, dźwięk, teksty i nagrania głosu zostają na twoim komputerze.</p>
+        <p>Tak. Po instalacji działają bez sieci głos VerseTTS, odczyt napisów oraz tłumaczenie z angielskiego. Internet jest potrzebny do instalacji i do pobrania dodatków z zakładki <strong>Modele</strong>. Obraz, dźwięk, teksty i nagrania głosu zostają na twoim komputerze.</p>
       </details>
       <details>
         <summary>Jaki sprzęt jest potrzebny?</summary>
@@ -82,12 +82,13 @@
       </details>
       <details>
         <summary>Czy mogę użyć VerseTTS w swoim programie albo grze?</summary>
-        <p>Bez zgody autora nie. VerseTTS jest na licencji PolyForm Strict 1.0.0. Reszta kodu NarratorVerse jest na MIT.</p>
+        <p>Bez zgody autora nie. VerseTTS i modele VerseOCR są na licencji PolyForm Strict 1.0.0. Reszta kodu NarratorVerse jest na MIT.</p>
       </details>
       <h2 id="ograniczenia">Znane ograniczenia</h2>
       <ul>
-        <li>Bardzo krótkie okrzyki, na przykład „So…”, czasem giną. Napis pojawiający się litera po literze bywa przeczytany w dwóch częściach.</li>
-        <li>Ten sam dialog może zostać przeczytany dwa razy, gdy napis na moment zniknie z obrazu. Pomaga <strong>Blokuj ponowny odczyt</strong> w OCR.</li>
+        <li>VerseOCR nie czyta wierszy złożonych z samych cyfr.</li>
+        <li>Ten sam okrzyk dwa razy pod rząd, bez przerwy między napisami, usłyszysz raz.</li>
+        <li>Lektor czyta też inne napisy z zaznaczonego obszaru, na przykład menu, nazwy ulic i podpisy misji. Zaznacz sam obszar dialogów, a na czas menu wstrzymaj czytanie.</li>
         <li>Gdy postacie mówią szybko jedna po drugiej, lektor przyspiesza, ale może pominąć część kwestii.</li>
         <li>Tłumaczenie działa zdanie po zdaniu. Czasem gubi krótkie wtrącenia albo rodzaj gramatyczny.</li>
         <li>VerseTTS mówi po polsku. Angielskie nazwy czyta, ale śmiech, krzyk i warczenie brzmią jak czytany tekst.</li>

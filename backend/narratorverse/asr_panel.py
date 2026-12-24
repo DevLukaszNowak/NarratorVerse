@@ -13,7 +13,8 @@ from .asr_segments import PRESETS
 from .asr_voices import SLOTS, voice_options
 from .asr_playback_probe import PlaybackProbe
 from game_optimization_linux.services.narrator_adaptive_rate import AdaptiveSpeechRate
-from game_optimization_linux.services.narrator_pipeline import limit_repeated_speech_words, shorten_speech_repetitions
+from game_optimization_linux.services.narrator_pipeline import limit_repeated_speech_words
+from game_optimization_linux.services.narrator_repetitions import shorten_repetitions
 from game_optimization_linux.services.narrator_tts import PIPER_PROVIDER_ID
 from game_optimization_linux.services.narrator_translation import translation_available
 from .quick_read import validate_options
@@ -290,7 +291,9 @@ class AsrPanel(QObject):
             if cancelled.is_set():return {}
             start=time.monotonic()
             trace('asr_translation_started',observed_mono=start)
-            result=self.translator.translate(record['text'],source_language=options['source_language'],target_language='pl',
+            shorten=options.get('shorten_repetitions')
+            source=shorten_repetitions(record['text']) if shorten else record['text']
+            result=self.translator.translate(source,source_language=options['source_language'],target_language='pl',
                                               profile_id=options.get('translation_profile_id','balanced'))
             finished=time.monotonic()
             trace('asr_translation_done',observed_mono=finished,call_ms=(finished-start)*1000,
@@ -304,8 +307,9 @@ class AsrPanel(QObject):
                           'provider_id': options['tts_provider_id']}
                 trace('asr_piper_started' if piper else 'asr_tts_started',observed_mono=start,**speech)
                 try:
-                    prepare_text = shorten_speech_repetitions if options.get('shorten_repetitions') else limit_repeated_speech_words
-                    pcm = provider.synthesize(prepare_text(result.translated_text), **arguments)
+                    speech_text = (shorten_repetitions(result.translated_text, translated=True) if shorten
+                                   else limit_repeated_speech_words(result.translated_text))
+                    pcm = provider.synthesize(speech_text, **arguments)
                 except Exception as error:
                     if revision==self.tts_revision and self.tts_enabled:
                         payload['tts_error'] = str(error)

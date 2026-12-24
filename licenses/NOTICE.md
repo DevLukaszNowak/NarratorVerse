@@ -1,8 +1,8 @@
 # Third-party notices
 
-NarratorVerse is released under the MIT license (`LICENSE`), except VerseTTS. Parts of
-the narrator services come from DevVoidPL's GameOpti and keep the same license. VerseTTS
-and everything listed below have their own terms.
+NarratorVerse is released under the MIT license (`LICENSE`), except VerseTTS and the VerseOCR models. Parts of
+the narrator services come from DevVoidPL's GameOpti and keep the same license. VerseTTS,
+the VerseOCR models and everything listed below have their own terms.
 
 ## In the package
 
@@ -62,6 +62,48 @@ to the game, its text, music or other material shown in a recording.
 | `versetts/model/english.tsv` | CMU Pronouncing Dictionary, converted to Polish phones, BSD-2-Clause, `CMUdict-LICENSE.txt` |
 
 The default voice was trained on MC Speech, a Polish single-speaker corpus, CC0.
+
+## VerseOCR
+
+The models in `verse/ocr` are Copyright (c) 2026 DevVoidPL and licensed under the PolyForm Strict
+License 1.0.0, text in `verse/LICENSE.md`. You may use them as part of the program to make videos
+and live streams on the same terms as the built-in VerseTTS voice. The code that runs them, in
+`backend/narratorverse/verse_ocr`, is MIT.
+
+The models were trained from scratch on generated subtitles. The package contains none of the
+training material:
+
+- sentences from [Tatoeba](https://tatoeba.org), CC BY 2.0 FR,
+- fonts from [Google Fonts](https://github.com/google/fonts), OFL-1.1, Apache-2.0 and Ubuntu Font Licence,
+- frames of the videos listed below, cropped and used as backgrounds.
+
+<details>
+<summary>Videos</summary>
+
+- [Big Buck Bunny](https://archive.org/details/BigBuckBunnyFULLHD60FPS), Blender Foundation, CC BY 3.0
+- [Caminandes 2: Gran Dillama](https://archive.org/details/Caminandes2GranDillama), Blender Foundation, CC BY 3.0
+- [Cosmos Laundromat: First Cycle](https://archive.org/details/CosmosLaundromatFirstCycle), Blender Foundation, CC BY 4.0
+- [Glass](https://archive.org/details/Glass_201703), Blender Foundation, CC BY 3.0
+- [Spring](https://archive.org/details/spring_blenderopenmovie), Blender Foundation, CC BY 4.0
+- [Tears of Steel](https://archive.org/details/tearsofsteelblendervfxopenmovie800p), Blender Foundation, CC BY 3.0
+- [0 A.D., Gameplay-Test 15052019 Full-HD](https://commons.wikimedia.org/wiki/File:0_A.D._-_Gameplay-Test_15052019_Full-HD.webm), CC BY-SA 4.0
+- [AA33 Pipeline AssaultDefend Failed 20130123 720p](https://commons.wikimedia.org/wiki/File:AA33_Pipeline_AssaultDefend_Failed_20130123_720p.ogv), Public domain
+- [Ancestors Legacy, PlayStation 4 Launch Trailer](https://commons.wikimedia.org/wiki/File:Ancestors_Legacy_-_PlayStation_4_Launch_Trailer.webm), CC BY 3.0
+- [Brusio spiral viaduct (2021.02.28)](https://commons.wikimedia.org/wiki/File:Brusio_spiral_viaduct_%282021.02.28%29.webm), CC BY-SA 4.0
+- [Bug Jam Adventure, Launch Trailer](https://commons.wikimedia.org/wiki/File:Bug_Jam_Adventure_-_Launch_Trailer.webm), CC BY 3.0
+- [Total War: WARHAMMER III, The Changeling Gameplay Showcase](https://commons.wikimedia.org/wiki/File:Total_War-_WARHAMMER_III_-_The_Changeling_Gameplay_Showcase.webm), CC BY 3.0
+- [Dark Souls 3, Only embers remain (E3 announcement trailer)](https://commons.wikimedia.org/wiki/File:Dark_Souls_3_-_Only_embers_remain_%28E3_announcement_trailer%29.webm), CC BY 3.0
+- [Dark Souls III, Opening Cinematic Trailer](https://commons.wikimedia.org/wiki/File:Dark_Souls_III_-_Opening_Cinematic_Trailer.webm), CC BY 3.0
+- [ELDEN RING, Free Colosseum Update Trailer](https://commons.wikimedia.org/wiki/File:ELDEN_RING_%E2%80%94_Free_Colosseum_Update_Trailer.webm), CC BY 3.0
+- [Epitome MMORPG, Pre-Alpha Gameplay Reveal, Unreal Engine 5](https://commons.wikimedia.org/wiki/File:Epitome_MMORPG_%E2%80%93_Pre-Alpha_Gameplay_Reveal_-_Unreal_Engine_5.webm), CC BY 3.0
+- [FEZ trial gameplay HD](https://commons.wikimedia.org/wiki/File:FEZ_trial_gameplay_HD.webm), CC BY-SA 3.0
+- [Fantastic Contraption gameplay condensed](https://commons.wikimedia.org/wiki/File:Fantastic_Contraption_gameplay_condensed.webm), CC BY-SA 3.0
+- [Farewell North, Official Game Trailer](https://commons.wikimedia.org/wiki/File:Farewell_North_-_Official_Game_Trailer.webm), CC BY 3.0
+- [Farming Camp, Official Gameplay Trailer (DxIQeWhBa2U)](https://commons.wikimedia.org/wiki/File:Farming_Camp_-_Official_Gameplay_Trailer_%28DxIQeWhBa2U%29.webm), CC BY 4.0
+- [Foobar Zero: Gameplay trailer](https://commons.wikimedia.org/wiki/File:Foobar_Zero-_Gameplay_trailer.webm), CC BY 3.0
+- [Freedoom, Short gameplay](https://commons.wikimedia.org/wiki/File:Freedoom_-_Short_gameplay.webm), CC BY-SA 4.0
+
+</details>
 
 ## Downloaded on request
 

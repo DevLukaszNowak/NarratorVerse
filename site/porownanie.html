@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VerseTTS, Piper i Chatterbox | NarratorVerse</title>
-<meta name="description" content="Porównanie VerseTTS, Pipera i Chatterboxa na tym samym komputerze: szybkość, pamięć i głosy z nagrania.">
+<title>Odczyt napisów i głosy | NarratorVerse</title>
+<meta name="description" content="Wyniki VerseOCR i Tesseracta na napisach z GTA IV i GTA V oraz porównanie głosów VerseTTS, Pipera i Chatterboxa.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -37,22 +37,36 @@
 <main id="tresc">
   <div class="page-intro">
     <div class="container">
-      <h1>VerseTTS, Piper i Chatterbox</h1>
-      <p>Trzy silniki mowy z NarratorVerse 1.0.0 na tym samym komputerze i z tymi samymi zdaniami.</p>
+      <h1>Odczyt napisów i głosy</h1>
+      <p>Ile dialogów pomija lektor? Jak szybko zaczyna mówić i ile pamięci zajmuje każdy głos?</p>
     </div>
   </div>
   <div class="container page-layout">
     <nav class="page-toc" aria-labelledby="spis-tresci">
       <h2 id="spis-tresci">Na tej stronie</h2>
       <ul>
-        <li><a href="#wybor">Który wybrać</a></li>
+        <li><a href="#ocr">Odczyt napisów</a></li>
+        <li><a href="#wybor">Silniki mowy</a></li>
         <li><a href="#szybkosc">Szybkość i pamięć</a></li>
         <li><a href="#klonowanie">Głos z nagrania</a></li>
         <li><a href="#warunki">Warunki pomiaru</a></li>
       </ul>
     </nav>
     <article class="page-content">
-      <h2 id="wybor">Który wybrać</h2>
+      <h2 id="ocr">Ile kwestii pominął lektor?</h2>
+      <p>Na obu nagraniach VerseOCR odczytał wszystkie kwestie. W GTA IV zdarzało mu się zgubić pojedyncze słowa.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Średnia liczba pominiętych kwestii na przebieg">
+        <table>
+          <thead><tr><th scope="col">Nagranie</th><th scope="col">1.0.0 · Tesseract</th><th scope="col">2.0.0 · VerseOCR</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">GTA IV, 143 kwestie po angielsku</th><td>5,5</td><td>0</td></tr>
+            <tr><th scope="row">GTA V, 144 kwestie po polsku</th><td>4</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Tabela pokazuje średnią liczbę pominiętych kwestii na jedno odtworzenie. Na Ryzenie 5 3600 każde nagranie przeszło przez VerseOCR trzy razy. Dla Tesseracta były to cztery przebiegi GTA IV i dwa GTA V.</p>
+      <p>W GTA IV odsetek zgubionych słów spadł z 5,6% do 0,1%, a w GTA V z 4,1% do zera. W innych grach na wynik wpływają krój i wielkość liter, tło oraz czas wyświetlania napisu.</p>
+      <h2 id="wybor">Który silnik mowy wybrać?</h2>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Porównanie silników mowy">
         <table>
           <thead><tr><th scope="col"></th><th scope="col">VerseTTS</th><th scope="col">Piper</th><th scope="col">Chatterbox</th></tr></thead>

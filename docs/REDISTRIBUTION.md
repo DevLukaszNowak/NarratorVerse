@@ -4,7 +4,7 @@ Spis składników i licencji: [NOTICE](../licenses/NOTICE.md).
 
 ## Co wynika z budowy paczki
 
-- VerseTTS jest na [PolyForm Strict 1.0.0](../verse/LICENSE.md). Paczki z tym silnikiem nie wolno udostępniać dalej bez zgody autora. Reszta kodu NarratorVerse jest na MIT.
+- VerseTTS i modele VerseOCR są na [PolyForm Strict 1.0.0](../verse/LICENSE.md). Paczki z nimi nie wolno udostępniać dalej bez zgody autora. Reszta kodu NarratorVerse jest na MIT.
 - Paczka nie zawiera Pipera ani Praata, więc nie ma w niej kodu na GPL. Oba pobiera użytkownik z PyPI, a program uruchamia je w osobnych procesach.
 - Qt i PySide6 są na LGPL. W paczce są tylko używane moduły, jako osobne biblioteki współdzielone, które można podmienić. Adresy źródeł leżą w `licenses/Qt-6.11.1/SOURCES.tsv`.
 - GEOS przychodzi z Shapely i jest na LGPL-2.1. certifi i tqdm są na MPL-2.0. Ich pliki nie były zmieniane.

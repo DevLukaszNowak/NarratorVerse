@@ -43,6 +43,7 @@ from .narrator_interjections import drop_clicks
 from .narrator_ocr import OCR_STRONG_LINE_CONFIDENCE, image_veto_shadow_enabled
 from .narrator_text_mask import SubtitlePresence, TextMask
 from .narrator_persistence import TranslationCache
+from .narrator_repetitions import shorten_repetitions
 from .narrator_adaptive_rate import AdaptiveSpeechRate
 from .narrator_translation import translation_available
 
@@ -191,29 +192,6 @@ _TTS_REPEATED_WORD = re.compile(
     r"\b(?P<pair>(?P<word>[^\W\d_]+)(?:,?\s+)(?P=word)\b)(?:,?\s+(?P=word)\b)+",
     re.IGNORECASE,
 )
-_SPEECH_WORD = r"(?<![\w'’\-‐‑–—])(?P<word>[^\W\d_]{3,})(?![\w'’\-‐‑–—])"
-_SPEECH_START = r"(?P<prefix>(?:^[ \t]*|(?<=[.!?:])[ \t]+)(?:[-–—][ \t]+)?[„“«\"]?)"
-_COMMA_REPETITIONS = re.compile(
-    _SPEECH_WORD + r"(?:[ \t]*,[ \t]*(?P=word)(?![\w'’\-‐‑–—]))+",
-    re.IGNORECASE,
-)
-_PUNCTUATED_REPETITIONS = re.compile(
-    _SPEECH_START + _SPEECH_WORD + r"[ \t]*(?P<mark>[!.])(?:[ \t]*(?P=word)[ \t]*(?P=mark)){2,}",
-    re.IGNORECASE | re.MULTILINE,
-)
-_BARE_REPETITIONS = re.compile(
-    _SPEECH_START + _SPEECH_WORD + r"(?:[ \t]+(?P=word)(?![\w'’\-‐‑–—])){2,}",
-    re.IGNORECASE | re.MULTILINE,
-)
-_AFTER_COMMA_REPETITION = re.compile(r"[ \t]*(?::|\?|…|\.\.\.)")
-_AFTER_BARE_REPETITION = re.compile(r'[ \t]*(?:$|[!.](?![.!?])|["”»])', re.MULTILINE)
-_MEANINGFUL_REPETITIONS = frozenset({
-    "tak", "nie", "żeby", "tylko", "bardzo", "naprawdę", "coraz", "ledwo",
-    "prawie", "pomału", "daleko", "długo", "mało", "dużo", "wciąż",
-    "proszę", "dobra", "dobrze", "zaraz", "już", "jeszcze", "znowu", "dawno",
-    "hej", "cha", "puk", "raz", "okej", "okay", "yes", "not", "very", "really",
-    "well", "there", "come", "now",
-})
 _TTS_SPEAKER_NAME = r"[^\W\d_][^\s\d:()]*(?:\s+[^\W\d_][^\s\d:()]*){0,2}"
 _TTS_SPEAKER_PREFIX = (
     rf"(?P<name>{_TTS_SPEAKER_NAME})(?:\s*(?P<detail>\([^()]*\)))?"
@@ -243,38 +221,6 @@ def limit_repeated_speech_words(text: str) -> str:
     return _TTS_REPEATED_WORD.sub(r"\g<pair>", text)
 
 
-def shorten_speech_repetitions(text: str) -> str:
-    def comma_run(match: re.Match[str]) -> str:
-        word = match["word"]
-        if word.casefold() in _MEANINGFUL_REPETITIONS or _AFTER_COMMA_REPETITION.match(text, match.end()):
-            return match[0]
-        if match[0].count(",") == 1:
-            before = match.start() - 1
-            while before >= 0 and text[before] in " \t":
-                before -= 1
-            if before >= 0 and text[before] not in "\n\r.!?:":
-                return match[0]
-        return word
-
-    comma_shortened = _COMMA_REPETITIONS.sub(comma_run, text)
-
-    def punctuated_run(match: re.Match[str]) -> str:
-        word = match["word"]
-        if word.casefold() in _MEANINGFUL_REPETITIONS or comma_shortened.startswith(("!", "?", ".", "…"), match.end()):
-            return match[0]
-        return match["prefix"] + word + match["mark"]
-
-    punctuated_shortened = _PUNCTUATED_REPETITIONS.sub(punctuated_run, comma_shortened)
-
-    def bare_run(match: re.Match[str]) -> str:
-        word = match["word"]
-        if word.casefold() in _MEANINGFUL_REPETITIONS or not _AFTER_BARE_REPETITION.match(punctuated_shortened, match.end()):
-            return match[0]
-        return match["prefix"] + word
-
-    return _BARE_REPETITIONS.sub(bare_run, punctuated_shortened)
-
-
 def _is_latin_letter(character: str) -> bool:
     return character.isalpha() and (
         character.isascii() or "LATIN" in unicodedata.name(character, "")
@@ -282,12 +228,10 @@ def _is_latin_letter(character: str) -> bool:
 
 
 def sanitize_tts_text(
-    text: str, *, shorten_repetitions: bool = False, single_dialogue_line: bool = True
+    text: str, *, repetitions_shortened: bool = False
 ) -> str:
     """Final character filter for speech only; display text is unchanged."""
 
-    if shorten_repetitions and single_dialogue_line:
-        text = shorten_speech_repetitions(text)
     value = normalize_subtitle(text).translate(_TTS_QUOTE_MAP)
     characters: list[str] = []
     for index, character in enumerate(value):
@@ -323,7 +267,7 @@ def sanitize_tts_text(
     value = value.replace(_TTS_STANDALONE_DASH, ",")
     value = re.sub(r"\s+([.,!?;:…])", r"\1", value)
     value = _TTS_PUNCTUATION_RUN.sub(
-        lambda match: _collapse_punctuation_run(match, preserve_emphasis=shorten_repetitions),
+        lambda match: _collapse_punctuation_run(match, preserve_emphasis=repetitions_shortened),
         value,
     )
     value = re.sub(r"\.{4,}", "...", value)
@@ -331,7 +275,7 @@ def sanitize_tts_text(
     value = " ".join(value.split())
     if not any(character.isalpha() for character in value):
         return ""
-    return value if shorten_repetitions else limit_repeated_speech_words(value)
+    return value if repetitions_shortened else limit_repeated_speech_words(value)
 
 
 # Words that make a "Xxx yyy:" prefix a sentence ("Udaj się do: …") rather
@@ -1706,6 +1650,7 @@ class _AcceptedSubtitleTiming:
     previous_episode_id: int = 0
     frame_digest: bytes | None = None
     episode_text: str = ""
+    language_mode: NarratorSubtitleLanguageMode | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -3909,7 +3854,7 @@ class NarratorPipeline:
             activity = self.activity.is_active(settings.game_key)
             if activity is False:
                 raise RuntimeError("The selected game is not running")
-            self.ocr = self.ocr_provider_for(settings.ocr_provider_id)
+            self._prepare_session(settings)
             self._generation += 1
             self._request_id = 0
             self._work_id = 0
@@ -4007,7 +3952,7 @@ class NarratorPipeline:
                 game_key=settings.game_key,
                 generation=self._generation,
                 source_type=settings.capture_source,
-                sampling_hz=settings.capture_sampling_hz,
+                sampling_hz=self._capture_rate(settings),
             )
         self.capture.start(
             request,
@@ -4015,6 +3960,9 @@ class NarratorPipeline:
             state_callback=self._capture_state_changed,
         )
         return self.snapshot
+
+    def _prepare_session(self, settings: NarratorGameSettings) -> None:
+        self.ocr = self.ocr_provider_for(settings.ocr_provider_id)
 
     def prepare_translation(self) -> None:
         with self._lock:
@@ -4260,13 +4208,7 @@ class NarratorPipeline:
                 self._preview_state_callback = None
                 self._preview_game_key = ""
                 preview_callback(frame)
-            sampling_interval = 0.6 / settings.capture_sampling_hz
-            if (
-                self._last_sampled_at is not None
-                and frame.timestamp_monotonic >= self._last_sampled_at
-                and frame.timestamp_monotonic - self._last_sampled_at
-                < sampling_interval
-            ):
+            if self._too_soon(frame, settings):
                 self._snapshot = replace(
                     self._snapshot,
                     dropped_frames=self._snapshot.dropped_frames + 1,
@@ -4282,7 +4224,7 @@ class NarratorPipeline:
             started = self._clock()
             try:
                 pixel_rect = _region_pixel_rect(frame, settings.subtitle_region)
-                cropped = crop_frame(frame, settings.subtitle_region)
+                cropped = self._crop(frame, settings.subtitle_region)
             except Exception as error:
                 self._recoverable_error(f"Could not crop the subtitle region: {error}")
                 return
@@ -4302,8 +4244,7 @@ class NarratorPipeline:
                 }
             capture_ms = max(0.0, (self._clock() - started) * 1000.0)
             stabilization_started = self._clock()
-            self._presence.observe(cropped, cropped.screen_height)
-            stable, visual_decision, visual_difference = self._frame_for_ocr(cropped, settings)
+            stable, visual_decision, visual_difference = self._observed_frame(cropped, settings)
             stabilization_ms = max(
                 0.0, (self._clock() - stabilization_started) * 1000.0
             )
@@ -4359,6 +4300,20 @@ class NarratorPipeline:
                 stabilization_ms=stabilization_ms,
                 visual_decision=visual_decision,
             )
+
+    def _crop(self, frame, region):
+        return crop_frame(frame, region)
+
+    def _too_soon(self, frame, settings):
+        return (self._last_sampled_at is not None
+                and 0 <= frame.timestamp_monotonic - self._last_sampled_at < 0.6 / settings.capture_sampling_hz)
+
+    def _capture_rate(self, settings):
+        return settings.capture_sampling_hz
+
+    def _observed_frame(self, frame, settings):
+        self._presence.observe(frame, frame.screen_height)
+        return self._frame_for_ocr(frame, settings)
 
     def _frame_for_ocr(
         self, frame: CaptureFrame, settings: NarratorGameSettings
@@ -4752,11 +4707,7 @@ class NarratorPipeline:
             if settings.repeat_guard_enabled and phrase and previous_episode_id != self._deduplicator.episode_id:
                 checked_at = self._clock()
                 identity = subtitle_identity(phrase)
-                repeated = next((
-                    entry for entry in reversed(self._recent_playback)
-                    if 0 <= checked_at - entry.started_at < settings.repeat_guard_ms / 1000
-                    and entry.matches(phrase, identity)
-                ), None)
+                repeated = self._recently_played(phrase, identity, checked_at)
             if repeated is not None:
                 phrase = None
                 final_decision = "rejected_recent_repeat"
@@ -5086,47 +5037,58 @@ class NarratorPipeline:
                 frame_digest=frame_digest,
                 episode_text=self._deduplicator.canonical_text if settings.repeat_guard_enabled else "",
             )
-            self._trace("dialogue_entered", phrase_id=request_id, first_frame=first_visible_frame_timestamp,
-                        accepted_at=accepted_at, ocr_ms=timing.ocr_ms, queue_depth=len(self._narration_queue),
-                        stabilization_ms=stabilization_dedup_ms)
-            if (self._narration_busy or self._narration_queue
-                    or (timing.is_continuation and self._pending_audio_predecessor(timing))):
-                if (timing.is_continuation and self._narration_queue
-                        and self._narration_queue[-1][1].episode_id == timing.episode_id):
-                    pending, pending_timing, pending_id = self._narration_queue.pop()
-                    phrase = (f"{pending} {phrase}" if pending_timing.is_continuation
-                              else self._deduplicator.canonical_text)
-                    timing = replace(
-                        pending_timing,
-                        has_line_breaks=(pending_timing.has_line_breaks or timing.has_line_breaks
-                                         or bool(pending_timing.speech_layout or timing.speech_layout)
-                                         or observation.appended_line),
-                        speech_layout="",
-                        frame_digest=None,
-                        episode_text=phrase if settings.repeat_guard_enabled else "",
-                    )
-                    self._update_ocr_decision(pending_id, decision="accepted_queue_merged")
-                    self._trace("dialogue_merged", phrase_id=pending_id, text=pending,
-                                merged_into_id=request_id, episode_id=timing.episode_id)
-                elif len(self._narration_queue) >= self._narration_queue_limit():
-                    dropped, dropped_timing, dropped_id = self._narration_queue.popleft()
-                    self._update_ocr_decision(dropped_id, decision="accepted_queue_overflow")
-                    self._funnel["dialogue_queue_overflow"] = self._funnel.get("dialogue_queue_overflow", 0) + 1
-                    logger.warning("Narrator dialogue queue overflow dropped_request=%d", dropped_id)
-                    self._trace("dialogue_dropped", phrase_id=dropped_id, reason="queue_overflow",
-                                text=dropped, episode_id=dropped_timing.episode_id, replaced_by_id=request_id,
-                                queue_limit=self._narration_queue_limit(),
-                                queue_age_ms=max(0.0, (accepted_at - dropped_timing.accepted_at) * 1000))
-                self._narration_queue.append((phrase, timing, request_id))
-                self._trace("dialogue_queued", phrase_id=request_id,
-                            text=phrase, queue_depth=len(self._narration_queue),
-                            episode_id=timing.episode_id)
-                self._update_ocr_decision(request_id, decision="accepted_queued_narration")
-                if not self._narration_busy:
-                    self._drain_narration_queue()
-            else:
-                self._narrate_phrase(phrase, timing, request_id)
+            self._enter_dialogue(phrase, timing, request_id, episode_text=self._deduplicator.canonical_text,
+                                 appended_line=observation.appended_line)
             self._finish_ocr_request()
+
+    def _recently_played(self, phrase: str, identity: str, now: float) -> _RecentPlayback | None:
+        return next((entry for entry in reversed(self._recent_playback)
+                     if 0 <= now - entry.started_at < self._settings.repeat_guard_ms / 1000
+                     and entry.matches(phrase, identity)), None)
+
+    def _enter_dialogue(self, phrase: str, timing: _AcceptedSubtitleTiming, request_id: int, *,
+                        episode_text: str, appended_line: bool) -> None:
+        settings = self._settings
+        self._trace("dialogue_entered", phrase_id=request_id, first_frame=timing.first_visible_frame_timestamp,
+                    accepted_at=timing.accepted_at, ocr_ms=timing.ocr_ms, queue_depth=len(self._narration_queue),
+                    stabilization_ms=timing.stabilization_dedup_ms)
+        if (self._narration_busy or self._narration_queue
+                or (timing.is_continuation and self._pending_audio_predecessor(timing))):
+            if (timing.is_continuation and self._narration_queue
+                    and self._narration_queue[-1][1].episode_id == timing.episode_id):
+                pending, pending_timing, pending_id = self._narration_queue.pop()
+                phrase = f"{pending} {phrase}" if pending_timing.is_continuation else episode_text
+                timing = replace(
+                    pending_timing,
+                    has_line_breaks=(pending_timing.has_line_breaks or timing.has_line_breaks
+                                     or bool(pending_timing.speech_layout or timing.speech_layout)
+                                     or appended_line),
+                    speech_layout="",
+                    language_mode=timing.language_mode,
+                    frame_digest=None,
+                    episode_text=phrase if settings.repeat_guard_enabled else "",
+                )
+                self._update_ocr_decision(pending_id, decision="accepted_queue_merged")
+                self._trace("dialogue_merged", phrase_id=pending_id, text=pending,
+                            merged_into_id=request_id, episode_id=timing.episode_id)
+            elif len(self._narration_queue) >= self._narration_queue_limit():
+                dropped, dropped_timing, dropped_id = self._narration_queue.popleft()
+                self._update_ocr_decision(dropped_id, decision="accepted_queue_overflow")
+                self._funnel["dialogue_queue_overflow"] = self._funnel.get("dialogue_queue_overflow", 0) + 1
+                logger.warning("Narrator dialogue queue overflow dropped_request=%d", dropped_id)
+                self._trace("dialogue_dropped", phrase_id=dropped_id, reason="queue_overflow",
+                            text=dropped, episode_id=dropped_timing.episode_id, replaced_by_id=request_id,
+                            queue_limit=self._narration_queue_limit(),
+                            queue_age_ms=max(0.0, (timing.accepted_at - dropped_timing.accepted_at) * 1000))
+            self._narration_queue.append((phrase, timing, request_id))
+            self._trace("dialogue_queued", phrase_id=request_id,
+                        text=phrase, queue_depth=len(self._narration_queue),
+                        episode_id=timing.episode_id)
+            self._update_ocr_decision(request_id, decision="accepted_queued_narration")
+            if not self._narration_busy:
+                self._drain_narration_queue()
+        else:
+            self._narrate_phrase(phrase, timing, request_id)
 
     def _narration_queue_limit(self) -> int:
         limit = getattr(self.tts, "narration_queue_limit", NARRATION_QUEUE_LIMIT)
@@ -5205,10 +5167,8 @@ class NarratorPipeline:
                 playback_started_at_monotonic=None,
                 tts_status="ready",
             )
-            if (
-                settings.subtitle_language_mode
-                is NarratorSubtitleLanguageMode.POLISH
-            ):
+            mode = timing.language_mode or settings.subtitle_language_mode
+            if mode is NarratorSubtitleLanguageMode.POLISH:
                 self._emit(NarratorSessionStatus.LISTENING, detected_text=phrase)
                 self._trace("translation_bypassed", phrase_id=work_id, text=phrase)
                 self._start_tts(
@@ -5231,19 +5191,21 @@ class NarratorPipeline:
                 self._snapshot,
                 translation_status="processing",
             )
+            if settings.shorten_repetitions:
+                phrase = shorten_repetitions(phrase)
             self._trace("translation_input", phrase_id=work_id, text=phrase,
                         provider=self.translator.provider_id, profile=settings.translation_profile_id)
             cached = None if self._bypass_translation_cache else self.cache.get(
                 phrase,
                 provider_id=self.translator.provider_id,
                 profile_id=settings.translation_profile_id,
-                source_language=settings.subtitle_language_mode.source_language,
+                source_language=mode.source_language,
             )
             if cached is not None:
                 translation = TranslationResult(
                     source_text=phrase,
                     translated_text=cached,
-                    source_language=settings.subtitle_language_mode.source_language,
+                    source_language=mode.source_language,
                     provider_id=self.translator.provider_id,
                     cached=True,
                 )
@@ -5254,13 +5216,7 @@ class NarratorPipeline:
                     timing=timing,
                 )
                 return
-            translation_future = self._executor.submit(
-                self.translator.translate,
-                phrase,
-                source_language=settings.subtitle_language_mode.source_language,
-                target_language="pl",
-                profile_id=settings.translation_profile_id,
-            )
+            translation_future = self._translate(phrase, mode.source_language)
             self._stage_futures.add(translation_future)
             self._stage_kinds[translation_future] = "translation"
             translation_future.add_done_callback(
@@ -5271,6 +5227,15 @@ class NarratorPipeline:
                     timing=timing,
                 )
             )
+
+    def _translate(self, phrase: str, language: str) -> Future[TranslationResult]:
+        return self._executor.submit(
+            self.translator.translate,
+            phrase,
+            source_language=language,
+            target_language="pl",
+            profile_id=self._settings.translation_profile_id,
+        )
 
     def _translation_finished(
         self,
@@ -5308,7 +5273,7 @@ class NarratorPipeline:
                     result.translated_text,
                     provider_id=self.translator.provider_id,
                     profile_id=settings.translation_profile_id,
-                    source_language=settings.subtitle_language_mode.source_language,
+                    source_language=result.source_language,
                 )
             self._translation_finished_value(
                 result,
@@ -5380,7 +5345,7 @@ class NarratorPipeline:
                 filter_input = timing.speech_layout
             filter_applied = not timing.has_line_breaks or len(filter_input.strip().splitlines()) > 1
             speech_text = sanitize_tts_text(
-                filter_input, shorten_repetitions=True, single_dialogue_line=filter_applied,
+                shorten_repetitions(filter_input, translated=translation_status != "bypassed"), repetitions_shortened=True,
             )
         else:
             speech_text = sanitize_tts_text(spoken_text)

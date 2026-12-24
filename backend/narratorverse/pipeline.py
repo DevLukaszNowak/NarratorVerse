@@ -2,14 +2,16 @@
 from dataclasses import replace
 from game_optimization_linux.models.narrator import NarratorSubtitleLanguageMode
 from game_optimization_linux.services.narrator_pipeline import NarratorPipeline, PhraseDeduplicator, SubtitleTextGate
-from .language_watch import LanguageWatch
-from .region_watch import RegionWatch
+from game_optimization_linux.services.narrator_ocr import TesseractOcrProvider
+from .language_watch import LanguageWatch, PolishWatch
+from .region_watch import NEEDED_LINES, RegionWatch
 from .tts_router import OcrTtsProvider
+from .verse_ocr.following import FollowingSubtitles
 
 SUBTITLE_MEMORY_SECONDS = 3.0
 
 
-class StandalonePipeline(NarratorPipeline):
+class StandalonePipeline(FollowingSubtitles, NarratorPipeline):
     _paused_at = None
 
     def __init__(self, *args, **options):
@@ -23,14 +25,14 @@ class StandalonePipeline(NarratorPipeline):
             settings, busy = self._settings, self._request_active
             if settings is None or busy or frame.session_id != self._session_id:
                 return
-            text = self._text_gate.canonical_text
+            text = self._text_gate.canonical_text if self._tracker is None else self._tracker.text
         self.region_watch.observe(frame, settings.subtitle_region, text, self._clock())
 
     def start(self, settings):
         if settings.subtitle_language_mode.source_language == 'es' and not settings.subtitle_language_auto:
             missing = self.missing_requirements(settings)
-            if 'ocr' in missing and self.ocr_provider_for(settings.ocr_provider_id) is self.ocr_provider_for(''):
-                raise RuntimeError('Zainstaluj w Modelach Tesseract hiszpański albo wybierz RapidOCR.')
+            if 'ocr' in missing and isinstance(self.ocr_provider_for(settings.ocr_provider_id), TesseractOcrProvider):
+                raise RuntimeError('Zainstaluj w Modelach Tesseract hiszpański albo wybierz VerseOCR.')
             if 'translation' in missing:
                 raise RuntimeError('Do hiszpańskiego zainstaluj w Modelach tłumaczenia ES→EN i EN→PL.')
         if isinstance(self.tts, OcrTtsProvider):
@@ -55,6 +57,9 @@ class StandalonePipeline(NarratorPipeline):
                 if not {'ocr', 'translation'} & set(self.missing_requirements(replace(settings, subtitle_language_mode=mode)))}
 
     def _start_ocr(self, frame, **details):
+        if self._tracker is not None:
+            self._follow(frame)
+            return
         self._ocr_frame = frame
         super()._start_ocr(frame, **details)
 
@@ -71,7 +76,20 @@ class StandalonePipeline(NarratorPipeline):
                     return
         super()._ocr_finished(future, generation=generation, request_id=request_id, mask=mask, **details)
 
+    def _heard(self, text):
+        language = self._language_watch.heard(text) if self._language_watch is not None else ''
+        if language:
+            self._change_language(self._language_watch.available[language])
+
+    def _enter_dialogue(self, phrase, timing, request_id, *, episode_text, appended_line):
+        mode = self._settings.subtitle_language_mode
+        if mode is not NarratorSubtitleLanguageMode.POLISH and self._polish_watch.heard(episode_text):
+            mode = NarratorSubtitleLanguageMode.POLISH
+            self._drop_early()
+        super()._enter_dialogue(phrase, replace(timing, language_mode=mode), request_id, episode_text=episode_text, appended_line=appended_line)
+
     def _change_language(self, mode):
+        self._drop_early()
         self._settings = replace(self._settings, subtitle_language_mode=mode)
         self.language_found = self._settings.game_key, mode.value
         self._reset_reading()
@@ -85,6 +103,13 @@ class StandalonePipeline(NarratorPipeline):
         self._text_gate = SubtitleTextGate(min_confidence=self._settings.ocr_min_confidence, source_language=language)
         self._deduplicator = PhraseDeduplicator(exact_cooldown=self._exact_cooldown, source_language=language)
         self._last_single_word_playback = None
+
+    def _prepare_session(self, settings):
+        super()._prepare_session(settings)
+        self._choose_tracker()
+        self._steps = 0
+        self._polish_watch = PolishWatch()
+        self.region_watch.sides = tuple(NEEDED_LINES) if self._tracker is None else ('above', 'below')
 
     def switch_voice(self, profiles, values):
         settings = replace(profiles.settings(), **values)
@@ -114,10 +139,14 @@ class StandalonePipeline(NarratorPipeline):
         with self._lock:
             self._text_gate.end_episode()
             self._deduplicator.end_episode()
+            self._choose_tracker()
+            self._steps = 0
+            self._polish_watch = PolishWatch()
 
     def pause_processing(self):
         """Discard pending work without closing the user's portal session."""
         with self._lock:
+            self._pause_tracker()
             self._paused_at = self._clock()
             keep = []
             if 'translation' not in self._stage_kinds.values():

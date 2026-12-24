@@ -62,14 +62,19 @@ p{margin:0}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 
 .hero{padding-block:clamp(48px,9vw,104px) clamp(40px,7vw,80px);border-bottom:1px solid var(--line)}
-.hero-grid{display:grid;gap:40px 64px;grid-template-columns:minmax(0,1fr);align-items:end}
+.hero-grid{display:grid;gap:40px 64px;grid-template-columns:minmax(0,1fr);align-items:center}
 .hero-text{display:grid;gap:22px;max-width:40rem}
 .lede{color:#d6d6da;font-size:clamp(1.05rem,1.6vw,1.2rem);line-height:1.6;max-width:36em}
 .hero-text .actions{margin-top:6px}
-.facts{margin:0;display:grid;gap:0;font-size:.94rem;border-top:1px solid var(--line)}
-.facts>div{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.facts dt{color:var(--quiet)}
-.facts dd{margin:0;color:var(--text)}
+.edition,.dialogue p{color:var(--accent);font-weight:650}
+.hero .button-primary{background:var(--accent);border-color:transparent}
+.hero .button-primary:hover{background:#92edab}
+.dialogue{margin:0;text-align:center;display:grid;justify-items:center;gap:22px}
+.dialogue figcaption,.dialogue a{font-size:.92rem;color:var(--muted)}
+.dialogue p,.subtitles{font-size:clamp(1.16rem,2vw,1.55rem);line-height:1.35}
+.subtitles{position:relative;width:100%;max-width:23rem;padding:1em .3em;font-weight:650;background:var(--panel)}
+.subtitles::before,.subtitles::after{content:"";position:absolute;inset:0;border:2px solid var(--accent);clip-path:polygon(0 0,18px 0,18px 18px,0 18px,0 100%,18px 100%,18px calc(100% - 18px),0 calc(100% - 18px),0 0)}
+.subtitles::after{transform:scaleX(-1)}
 .hero-media{grid-column:1/-1;margin:clamp(8px,2vw,24px) 0 0}
 .hero-media img,.hero-media video{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
 .hero-media figcaption{margin-top:10px;color:var(--quiet);font-size:.9rem}
@@ -164,7 +169,6 @@ details>:not(summary)+*{margin-top:.8em}
   .site-nav a{padding-inline:8px}
   .hero{padding-block:36px 44px}
   .hero-grid{gap:26px}
-  .facts>div{grid-template-columns:7.5rem minmax(0,1fr);gap:10px}
   .actions .button{flex:1 1 auto}
 }
 @media(prefers-contrast:more){

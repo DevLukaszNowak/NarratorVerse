@@ -6,13 +6,13 @@ Potrzebujesz Linuksa x86_64, Flatpaka i działającego portalu udostępniania ek
 
 Masz już wersję 0.4.0 lub starszą? Przejdź do [aktualizacji](#aktualizacja-ze-starszej-wersji).
 
-1. Pobierz `NarratorVerse-1.0.0-x86_64.flatpak` i `NarratorVerse-1.0.0-x86_64.flatpak.sha256` do jednego katalogu. [Najnowsze wydanie](https://github.com/DevLukaszNowak/NarratorVerse/releases/latest)
+1. Pobierz `NarratorVerse-2.0.0-x86_64.flatpak` i `NarratorVerse-2.0.0-x86_64.flatpak.sha256` do jednego katalogu. [Najnowsze wydanie](https://github.com/DevLukaszNowak/NarratorVerse/releases/latest)
 2. Otwórz terminal w tym katalogu.
 
    ```sh
    flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-   sha256sum -c NarratorVerse-1.0.0-x86_64.flatpak.sha256 &&
-   flatpak install --user --or-update --bundle ./NarratorVerse-1.0.0-x86_64.flatpak &&
+   sha256sum -c NarratorVerse-2.0.0-x86_64.flatpak.sha256 &&
+   flatpak install --user --or-update --bundle ./NarratorVerse-2.0.0-x86_64.flatpak &&
    flatpak run io.github.DevVoidPL.NarratorVerse
    ```
 
@@ -29,7 +29,7 @@ Otwórz **Szybki odczyt**, wpisz zdanie po polsku i kliknij **Czytaj**. Działa 
 3. Kliknij **Wybierz obszar napisów**. Zostaw miejsce na najdłuższy dialog, zwykle dwa lub trzy wiersze na całą szerokość napisów. Jeśli obszar okaże się za mały, program o tym powie.
 4. Kliknij **Rozpocznij czytanie**.
 
-Hiszpańskie napisy wymagają dwóch pobrań w **Modelach**: danych OCR i tłumaczenia Argos ES→EN.
+Hiszpańskie napisy wymagają pobrania w **Modelach** tłumaczenia Argos ES→EN. Jeśli zamiast VerseOCR wybierzesz Tesseract, doinstaluj też jego dane hiszpańskie.
 
 ## Tłumacz dialogi z dźwięku
 
@@ -45,14 +45,18 @@ W ASR program może dobierać głos lektora do głosu postaci. Pobierz w **Model
 
 ## Aktualizacja ze starszej wersji
 
-Starsze wydania instalowały się w gałęzi Flatpaka `beta`, a 1.0.0 jest w gałęzi `stable`. Usuń więc najpierw starą wersję. Profile, głosy i pobrane modele zostają na dysku.
+**Z wersji 1.0.0** przejdziesz na 2.0.0 przez [zwykłą instalację](#instalacja). Zamknij program i zainstaluj paczkę bez usuwania poprzedniej wersji. Profile z opcją „Tesseract · automatycznie” przejdą na VerseOCR. Silnik możesz zmienić w zakładce **OCR**.
 
-1. Zamknij NarratorVerse i pobierz pliki wydania 1.0.0.
+### Wersja 0.4.0 i starsze
+
+Te wydania instalowały się w gałęzi Flatpaka `beta`, a od 1.0.0 są w gałęzi `stable`. Usuń więc najpierw starą wersję. Profile, głosy i pobrane modele zostają na dysku.
+
+1. Zamknij NarratorVerse i pobierz pliki najnowszego wydania.
 2. Usuń starą wersję, a potem zainstaluj nową:
 
    ```sh
    flatpak uninstall --user io.github.DevVoidPL.NarratorVerse//beta
-   flatpak install --user --bundle ./NarratorVerse-1.0.0-x86_64.flatpak
+   flatpak install --user --bundle ./NarratorVerse-2.0.0-x86_64.flatpak
    ```
 
    Nie dodawaj opcji `--delete-data`. Jeśli odinstalowujesz program w sklepie GNOME lub KDE, zostaw dane aplikacji.

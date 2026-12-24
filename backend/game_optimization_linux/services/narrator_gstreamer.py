@@ -405,7 +405,7 @@ class GStreamerPipeWireTransport:
             raise RuntimeError(self.message)
         if remote_fd < 0 or not target_object:
             raise ValueError("PipeWire capture needs a remote descriptor and target")
-        numerator = max(1, min(CAPTURE_MAX_HZ, round(float(sampling_hz))))
+        numerator = max(1, min(2 * CAPTURE_MAX_HZ, round(float(sampling_hz))))
         inherited_fd = os.dup(remote_fd)
         target_property = "target-object" if target_is_serial else "path"
         with self._lock:

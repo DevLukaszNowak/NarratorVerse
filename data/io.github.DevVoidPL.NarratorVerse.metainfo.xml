@@ -10,8 +10,8 @@
     <p>NarratorVerse czyta po polsku napisy z wybranego obszaru okna lub ekranu.
     Angielskie i hiszpańskie napisy tłumaczy lokalnie. Tryb Lektor z dźwięku gry rozpoznaje
     mowę z wybranego strumienia audio, także w grach bez napisów.</p>
-    <p>Czyta wbudowany silnik VerseTTS, bez karty graficznej i bez internetu. Możesz
-    nauczyć go własnego głosu z nagrania albo doinstalować Pipera lub Chatterboxa.
+    <p>Napisy odczytuje VerseOCR, a na głos czyta je VerseTTS. Oba silniki są w paczce i działają bez karty graficznej
+    i bez internetu. Możesz nauczyć VerseTTS własnego głosu z nagrania albo doinstalować Pipera lub Chatterboxa.
     Lektor może przyciszyć grę na czas czytania i przyspieszyć, gdy dialogi się nawarstwiają.</p>
   </description>
   <launchable type="desktop-id">io.github.DevVoidPL.NarratorVerse.desktop</launchable>
@@ -23,6 +23,9 @@
   <provides><binary>narratorverse</binary></provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.0.0" date="2026-12-24">
+      <description><p>Własny silnik odczytu napisów VerseOCR, polskie napisy bez zbędnego tłumaczenia i nowe zasady skracania powtórzeń.</p></description>
+    </release>
     <release version="1.0.0" date="2026-12-24">
       <description><p>Własny silnik mowy VerseTTS, tworzenie głosów z nagrania, automatyczny język napisów i mniejsza paczka. Piper i Chatterbox są dodatkami.</p></description>
     </release>
